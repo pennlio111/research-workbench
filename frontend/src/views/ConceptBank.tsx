@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useStore } from '../store'
 import type { MyConcept, MyConcepts } from '../types'
@@ -44,15 +44,22 @@ export const LABEL_HINT = 'Label a concept while reading: select its words, then
 export default function ConceptBank() {
   const navigate = useNavigate()
   const projectId = useStore((s) => s.projectId)
-  const [scope, setScope] = useState<Scope>('here')
-  const [q, setQ] = useState('')
+  // ⌘K lands here with ?q=<concept>&scope=everything.
+  const [params] = useSearchParams()
+  const [scope, setScope] = useState<Scope>(params.get('scope') === 'everything' ? 'everything' : 'here')
+  const [q, setQ] = useState(params.get('q') ?? '')
+  useEffect(() => {
+    if (params.get('q') !== null) setQ(params.get('q') ?? '')
+    if (params.get('scope') === 'everything') setScope('everything')
+  }, [params])
   const [recall, setRecall] = useState(false)
   const data = useMyConcepts(scope)
 
   const shown = useMemo(() => {
     const term = q.trim().toLowerCase()
     return [...(data?.concepts ?? [])].sort((a, b) => a.name.localeCompare(b.name)).filter((c) => !term || c.name.toLowerCase().includes(term)
-      || c.marks.some((m) => `${m.quote} ${m.comment}`.toLowerCase().includes(term)))
+      || c.marks.some((m) => `${m.quote} ${m.comment}`.toLowerCase().includes(term))
+      || (c.notes ?? []).some((n) => `${n.title} ${n.line}`.toLowerCase().includes(term)))
   }, [data, q])
 
   return (
@@ -110,6 +117,11 @@ function Papers({ c, papers }: { c: MyConcept; papers: MyConcepts['papers'] }) {
   )
   return (
     <div className="cb-papers">
+      {(c.notes ?? []).map((n) => (
+        <Link key={`n${n.id}`} className="cb-paper noted" to={`/notebook?t=${n.id}`} title={`${n.title} — your note marks it ◆`}>
+          ✎ {n.title.length > 42 ? `${n.title.slice(0, 40)}…` : n.title || 'a note'}
+        </Link>
+      ))}
       {c.marks.map((m) => chip(m.paper_id, 'marked', m.page, m.id))}
       {c.linked.map((id) => chip(id, 'linked'))}
       {c.names.map((id) => chip(id, 'names'))}
@@ -120,13 +132,17 @@ function Papers({ c, papers }: { c: MyConcept; papers: MyConcepts['papers'] }) {
 /** One concept as a row: its name, what you said it is, its papers. */
 export function ConceptRow({ c, papers }: { c: MyConcept; papers: MyConcepts['papers'] }) {
   const notes = c.marks.map((m) => m.comment.trim()).filter(Boolean)
+  // What your notes say about it: the line it was marked in, when it says more than the name.
+  const lines = (c.notes ?? []).map((n) => n.line).filter((l) => saysMore(l, c.name))
   const quotes = c.marks.map((m) => m.quote).filter((q) => saysMore(q, c.name))
   return (
     <div className="cb-row" id={`concept-${c.key}`}>
       <div className="cb-name"><span className="cb-dia" aria-hidden>◆</span>{c.name}</div>
       <div className="cb-what">
-        {notes.length ? notes.map((n, i) => <div key={i} className="cb-note"><Markdown>{n}</Markdown></div>)
-          : <span className="cb-none">no note yet — open its passage and write what it is</span>}
+        {notes.length || lines.length ? <>
+          {notes.map((n, i) => <div key={i} className="cb-note"><Markdown>{n}</Markdown></div>)}
+          {lines.map((l, i) => <div key={`l${i}`} className="cb-note"><Markdown>{l}</Markdown></div>)}
+        </> : <span className="cb-none">no note yet — open its passage and write what it is</span>}
         {quotes.map((q, i) => <div key={i} className="cb-quote">“{q}”</div>)}
       </div>
       <Papers c={c} papers={papers} />

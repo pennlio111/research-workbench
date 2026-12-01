@@ -394,4 +394,7 @@
 .pal-row.note .pal-kind {
   color: var(--hl-cyan);
 }
+.pal-row.concept .pal-kind {
+  color: var(--hl-violet);
+}
 

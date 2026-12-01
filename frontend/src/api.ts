@@ -384,6 +384,8 @@ export const api = {
   whatsNew: (project_id: string, months: 6 | 12) => post<WhatsNew>('/papers/whats-new', { project_id, months }),
   /** Every concept you labelled (◆ concept on a mark), and the papers each points at. */
   myConcepts: (project = '') => get<MyConcepts>(`/concepts/mine${qs({ project })}`),
+  /** Your concepts whose name (or passage, or note) holds the words — names only, quick. */
+  findMyConcepts: (q: string) => get<MyConcepts>(`/concepts/mine${qs({ q, light: true })}`),
   /** The weekly discover feed, for every project or one (services/discover). */
   discover: (project = '') => get<DiscoverFeed>(`/discover${qs({ project })}`),
   /** Turn a project's weekly feed on or off. */

@@ -75,7 +75,8 @@ def embed(texts: list[str]) -> list[list[float]] | None:
 
 def _text(c: dict[str, Any]) -> str:
     """A concept as words to embed: its name, and what you wrote it is."""
-    notes = " ".join(m.get("comment") or "" for m in c.get("marks") or [])
+    notes = " ".join([m.get("comment") or "" for m in c.get("marks") or []]
+                     + [n.get("line") or "" for n in c.get("notes") or []])
     notes = re.sub(r"\[@?([^\]]*)\]\([^)]*\)", r"\1", notes)   # links as their names
     notes = re.sub(r"[#*_`>]", " ", notes)
     return " ".join(f"{c['name']}. {notes}".split())[:600]

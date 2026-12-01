@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { api } from '../api'
 import { useStore } from '../store'
 
@@ -94,12 +94,31 @@ export default function Rewrite() {
     el.focus()
   }
 
-  const below = window.innerHeight - rect.bottom > 240
+  // Where the result goes: under the box, or over it, whichever has room —
+  // and when the box fills the window (a long note), inside it at the bottom
+  // of what is visible, never off the top of the screen.
+  const M = 8
+  const W = window.innerWidth
+  const H = window.innerHeight
+  const ROOM = 240
+  const under = H - rect.bottom - 34 - M
+  const over = rect.top - 6 - M
+  const width = Math.min(Math.max(rect.width, 320), W - 2 * M)
+  const left = Math.max(M, Math.min(rect.left, W - width - M))
+  const outAt: CSSProperties = under >= ROOM
+    ? { left, width, top: rect.bottom + 34, maxHeight: Math.min(H * 0.46, under) }
+    : over >= ROOM
+      ? { left, width, bottom: H - rect.top + 6, maxHeight: Math.min(H * 0.46, over) }
+      : { left: Math.max(M, rect.left + 12), width: Math.min(rect.width - 24, W - 2 * M),
+          bottom: H - Math.min(rect.bottom, H - M) + 36,
+          maxHeight: Math.max(160, Math.min(H * 0.46, Math.min(rect.bottom, H - M) - Math.max(rect.top, M) - 60)) }
+  // The bar sits just under the box, or inside its bottom edge when that is
+  // off the screen.
+  const barTop = rect.bottom + 28 > H ? Math.min(rect.bottom, H - M) - 28 : rect.bottom + 3
   return (
     <div ref={pop} className="rw" onMouseDown={(e) => e.preventDefault()}>
       {res && (
-        <div className="rw-out" style={{ left: rect.left, width: Math.max(rect.width, 320),
-          top: below ? rect.bottom + 28 : undefined, bottom: below ? undefined : window.innerHeight - rect.top + 6 }}>
+        <div className="rw-out" style={outAt}>
           <div className="rw-out-head tiny faint">
             {res.mode === 'tighten' ? 'Tightened' : 'Rewritten'} · {res.model}
             <span className="rw-len">{words.length} → {res.text.length} characters</span>
@@ -111,7 +130,7 @@ export default function Rewrite() {
           </div>
         </div>
       )}
-      <div className="rw-bar" style={{ right: window.innerWidth - rect.right, top: rect.bottom + 3 }}>
+      <div className="rw-bar" style={{ right: Math.max(M, W - rect.right), top: barTop }}>
         {undo && undo.el === el && (
           <button className="rw-btn" title="Put back what you had" onClick={() => { setValue(el, undo.text); setUndo(null) }}>↶ undo</button>
         )}

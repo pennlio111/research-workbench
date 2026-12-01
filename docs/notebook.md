@@ -85,6 +85,13 @@ in the concept map; a note citing two concepts ties them together; and under
 the box you are writing in, each cited concept lists the papers resting on it,
 your other comments and notes on it, and concepts with a similar name.
 
+**Marking a concept.** As on a paper, select words in a note and press **◆**
+in the formatting bar (⇧⌘K): they become a concept of yours,
+`=={concept}credit assignment==`, shown violet with a ◆. It joins the concept
+bank and map with the note (and the papers the note links) behind it. Press ◆
+again on the same words to take it off. Highlights and bold combine either
+way round — `==**this**==` and `**==this==**` both render.
+
 The composer asks for the move first, the words second, the ties third, and how
 well you actually have it last. Confidence goes last on purpose: asked first it
 is a guess, asked after you have tried to write the thing down it is an

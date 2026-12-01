@@ -24,7 +24,6 @@ import { type Picked } from './AnchorPicker'
 import { DrawingEditor, DrawingView, hasDrawing as hasSketch, withOutline, withoutOutline } from './Drawing'
 import { NoteTools, noteKey } from '../NotePad'
 import { DRAWING_MARK, Markdown, hasDrawingMark, useEscape } from '../ui'
-import { remarkMark } from '../noteEditing'
 import ConceptCites from '../ConceptCites'
 
 
@@ -251,7 +250,7 @@ export default function Composer({
           />
           {previewing && (
             <div className="compose-preview" onClick={() => first.current?.focus()} title="Rendered as you type">
-              {body.trim() ? <Markdown plugins={[remarkMark]} drawing={hasSketch(sketch) ? <DrawingView value={sketch} /> : undefined}>{body}</Markdown> : <span className="faint">It renders here as you write.</span>}
+              {body.trim() ? <Markdown drawing={hasSketch(sketch) ? <DrawingView value={sketch} /> : undefined}>{body}</Markdown> : <span className="faint">It renders here as you write.</span>}
             </div>
           )}
           </div>

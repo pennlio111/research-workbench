@@ -438,6 +438,7 @@
 .nt-pen.hl-blue { background: var(--hl-cyan); }
 .nt-pen.hl-pink { background: var(--hl-magenta); }
 .nt-pen.hl-orange { background: var(--hl-orange); }
+.nt-concept { color: var(--hl-violet); font-size: 13px; line-height: 1; }
 
 .notewin-body {
   flex: 1 1 auto;
@@ -521,6 +522,12 @@
 .markdown mark.hl-blue { background: color-mix(in srgb, var(--hl-cyan) 32%, transparent); }
 .markdown mark.hl-pink { background: color-mix(in srgb, var(--hl-magenta) 32%, transparent); }
 .markdown mark.hl-orange { background: color-mix(in srgb, var(--hl-orange) 34%, transparent); }
+/* =={concept}words== — a ◆ concept of yours, violet as on a paper. */
+.markdown mark.hl-concept {
+  background: color-mix(in srgb, var(--hl-violet) 18%, transparent);
+  box-shadow: inset 0 -1.5px 0 color-mix(in srgb, var(--hl-violet) 70%, transparent);
+}
+.markdown mark.hl-concept::before { content: '◆ '; font-size: .7em; color: var(--hl-violet); vertical-align: .1em; }
 .select {
   cursor: pointer;
   appearance: none;
@@ -12698,6 +12705,7 @@ a.dsc-title:hover { color: var(--accent); }
 .cb-paper { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 8px; border-radius: 999px; border: var(--line); color: var(--paper-dim); text-decoration: none; }
 .cb-paper:hover { color: var(--paper); border-color: var(--ink-500); }
 .cb-papers.names .cb-paper { border-style: dashed; }
+.cb-paper.noted { border-color: color-mix(in srgb, var(--hl-violet) 45%, transparent); }
 
 /* ── Think › Concept map: papers around your concepts ─────────────────────── */
 .cm-body { position: relative; }
@@ -12968,13 +12976,13 @@ a.ns-pill:hover { color: var(--accent); border-color: var(--accent); }
 .rw-btn:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
 .rw-btn:disabled { opacity: .7; cursor: progress; }
 .rw-out {
-  position: fixed; max-height: 46vh; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
+  position: fixed; max-height: 46vh; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; box-sizing: border-box;
   background: var(--ink-850); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 10px;
   box-shadow: 0 12px 32px -12px rgba(0,0,0,.6);
 }
 .rw-out-head { display: flex; gap: 8px; }
 .rw-len { margin-left: auto; }
-.rw-text { overflow: auto; white-space: pre-wrap; font-size: 13px; line-height: 1.5; color: var(--paper); }
+.rw-text { flex: 1 1 auto; min-height: 0; overflow: auto; white-space: pre-wrap; font-size: 13px; line-height: 1.5; color: var(--paper); }
 .rw-acts { display: flex; gap: 6px; }
 .dsc-also { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
 .dsc-also .chip { text-decoration: none; }

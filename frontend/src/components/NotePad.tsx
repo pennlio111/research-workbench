@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Markdown } from './ui'
-import { MARKERS, block, continueList, indent, linePrefix, measure, replace, toggleCheck, wrap, type Marker } from './noteEditing'
+import { MARKERS, block, continueList, indent, linePrefix, markWith, measure, replace, toggleCheck, wrap, type Marker } from './noteEditing'
 
 /* Small prefs, read and written defensively: private mode throws. */
 const pref = (k: string) => {
@@ -151,7 +151,10 @@ export function NotePad({
       wrap(el, '~~', '~~', 'struck')
     } else if (cmd && e.shiftKey && k === 'h') {
       done()
-      wrap(el, '==', '==', 'marked')
+      markWith(el, 'yellow')
+    } else if (cmd && e.shiftKey && k === 'k') {
+      done()
+      markWith(el, 'concept')
     } else if (cmd && k === 'l' && e.shiftKey) {
       done()
       toggleCheck(el)
@@ -279,8 +282,7 @@ export function NoteTools({ sheet, here }: { sheet: React.RefObject<HTMLTextArea
       {label}
     </button>
   )
-  const pen = (m: Marker) => (el: HTMLTextAreaElement) =>
-    m === 'yellow' ? wrap(el, '==', '==', 'marked') : wrap(el, `=={${m}}`, '==', 'marked')
+  const pen = (m: Marker) => (el: HTMLTextAreaElement) => markWith(el, m)
   return (
     <div className="nt-bar" role="toolbar" aria-label="formatting">
       <div className="nt-group">
@@ -296,8 +298,11 @@ export function NoteTools({ sheet, here }: { sheet: React.RefObject<HTMLTextArea
       </div>
       <div className="nt-group nt-pens" title="Highlighter  ⇧⌘H">
         {MARKERS.map((m) => (
-          <B key={m} label={<span className={`nt-pen hl-${m}`} />} title={`Highlight in ${m}`} run={pen(m)} />
+          <B key={m} label={<span className={`nt-pen hl-${m}`} />} title={`Highlight in ${m} — again to take it off`} run={pen(m)} />
         ))}
+        <B label={<span className="nt-concept">◆</span>} cls="nt-concept-btn"
+          title="Concept  ⇧⌘K — the selected words name a concept of yours; it joins the concept bank, as a ◆ on a paper does"
+          run={(el) => markWith(el, 'concept')} />
       </div>
       <div className="nt-group">
         <B label="•" title="Bulleted list" run={(el) => linePrefix(el, '- ')} />
@@ -564,7 +569,7 @@ export function noteTitle(content: string): string {
 
 /**
  * The editing keys every note box shares — ⌘B/⌘I/⌘E/⌘K, ⇧⌘X strike, ⇧⌘H
- * highlight, ⇧⌘L tick, lists that continue on ⏎, Tab to indent — and ⌘⏎ to
+ * highlight, ⇧⌘K ◆ concept, ⇧⌘L tick, lists that continue on ⏎, Tab to indent — and ⌘⏎ to
  * save. Returns whether it handled the key.
  */
 export function noteKey(e: KeyboardEvent<HTMLTextAreaElement>, onSave: () => void): boolean {
@@ -579,7 +584,8 @@ export function noteKey(e: KeyboardEvent<HTMLTextAreaElement>, onSave: () => voi
   else if (cmd && !e.shiftKey && k === 'e') wrap(el, '`', '`', 'code')
   else if (cmd && !e.shiftKey && k === 'k') link(el)
   else if (cmd && e.shiftKey && k === 'x') wrap(el, '~~', '~~', 'struck')
-  else if (cmd && e.shiftKey && k === 'h') wrap(el, '==', '==', 'marked')
+  else if (cmd && e.shiftKey && k === 'h') markWith(el, 'yellow')
+  else if (cmd && e.shiftKey && k === 'k') markWith(el, 'concept')
   else if (cmd && e.shiftKey && k === 'l') toggleCheck(el)
   else if (e.key === 'Enter' && !e.shiftKey && !cmd && !e.altKey) did = continueList(el)
   else if (e.key === 'Tab' && !cmd && !e.altKey) indent(el, e.shiftKey)

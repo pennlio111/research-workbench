@@ -2453,6 +2453,8 @@ export interface MyConcept {
   name: string
   created_at: string
   marks: { id: string; paper_id: string; page: number; quote: string; comment: string; edition: string }[]
+  /** Your notes that mark it ◆ (`=={concept}name==`), with the line it sits in. */
+  notes?: { id: string; title: string; line: string; project_id: string }[]
   /** Papers you marked it in, papers its note links to, papers that name it. */
   marked: string[]
   linked: string[]

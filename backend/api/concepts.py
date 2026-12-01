@@ -201,16 +201,35 @@ def drop_concept_tour(project: str = "", db: Session = Depends(get_db)) -> dict[
 
 # ---- your concepts --------------------------------------------------------
 #
-# A concept of yours is a mark you labelled ◆ concept (tag `concept:<name>`).
+# A concept of yours is a mark you labelled ◆ concept (tag `concept:<name>`),
+# or words you marked ◆ in a note of your own (`=={concept}<name>==`).
 # The bank lists them; the map arranges papers around them. Nothing here is
 # the model's: a concept points at a paper because you marked it there, linked
 # it there, or the paper names it.
 
 import re as _re  # noqa: E402
 
-from ..models import Annotation, Paper, ProjectPaper  # noqa: E402
+from ..models import Annotation, Paper, ProjectPaper, Thought  # noqa: E402
 
 _LINK = _re.compile(r"#/paper/([A-Za-z0-9_]+)")
+#: A ◆ concept marked in a note: `=={concept}credit assignment==`.
+_NOTE_CONCEPT = _re.compile(r"==\{concept\}(?=\S)([^\n]*?\S)==")
+
+
+def note_concepts(body: str) -> list[tuple[str, str]]:
+    """The concepts a note marks ◆, each with the line it sits in."""
+    out: list[tuple[str, str]] = []
+    for m in _NOTE_CONCEPT.finditer(body or ""):
+        name = " ".join(_re.sub(r"[*_~`$]", "", m.group(1)).split())
+        if not name or any(n == name for n, _ in out):
+            continue
+        start = body.rfind("\n", 0, m.start()) + 1
+        end = body.find("\n", m.end())
+        line = body[start:end if end >= 0 else len(body)]
+        line = _re.sub(r"==(?:\{[a-z]+\})?|\*\*|__|~~", "", line)
+        line = _re.sub(r"\[(@[^\]]+)\]\([^)]*\)", r"\1", line).strip().lstrip("#>-*+ ").strip()
+        out.append((name[:120], " ".join(line.split())[:300]))
+    return out
 
 
 def _norm(name: str) -> str:
@@ -218,7 +237,8 @@ def _norm(name: str) -> str:
 
 
 @router.get("/concepts/mine")
-def my_concepts(project: str = "", db: Session = Depends(get_db)) -> dict[str, Any]:
+def my_concepts(project: str = "", q: str = "", light: bool = False,
+                db: Session = Depends(get_db)) -> dict[str, Any]:
     """Every concept you labelled, with the papers it points at:
 
         marked   the papers where you marked it (with the passage and your note)
@@ -265,9 +285,44 @@ def my_concepts(project: str = "", db: Session = Depends(get_db)) -> dict[str, A
                 if pid not in c["linked"]:
                     c["linked"].append(pid)
 
-    # A concept in scope is one marked on, or linked to, a paper in scope.
+    # ◆ in your own notes: the note is where you named it; the papers the
+    # note links to are papers the concept points at.
+    in_project: set[str] = set()
+    for t in db.scalars(select(Thought).where(Thought.archived == 0, Thought.body.like("%=={concept}%"))
+                        .order_by(Thought.created_at)).all():
+        for name, line in note_concepts(t.body):
+            key = _norm(name)
+            if not key:
+                continue
+            c = concepts.setdefault(key, {"key": key, "name": name, "marks": [], "marked": [], "linked": [],
+                                          "names": [], "created_at": t.created_at})
+            c.setdefault("notes", []).append({"id": t.id, "title": _re.sub(r"^#+\s*", "", t.title or ""), "line": line,
+                                              "project_id": t.project_id or ""})
+            for pid in _LINK.findall(t.body or ""):
+                if pid not in c["linked"]:
+                    c["linked"].append(pid)
+            if project and t.project_id in (p.id, p.key):
+                in_project.add(key)
+    for c in concepts.values():
+        c.setdefault("notes", [])
+
+    # A concept in scope is one marked on, or linked to, a paper in scope —
+    # or marked in a note filed under the project.
     if scope is not None:
-        concepts = {k: c for k, c in concepts.items() if set(c["marked"] + c["linked"]) & scope}
+        concepts = {k: c for k, c in concepts.items() if set(c["marked"] + c["linked"]) & scope or k in in_project}
+
+    # Found by name (⌘K): the concepts whose name, passage, note or note line
+    # holds the words — and, light, just the names, without the papers that
+    # name them or the grouping by meaning.
+    if q.strip():
+        term = q.strip().lower()
+        concepts = {k: c for k, c in concepts.items() if term in c["name"].lower()
+                    or any(term in f"{m['quote']} {m['comment']}".lower() for m in c["marks"])
+                    or any(term in f"{n['title']} {n['line']}".lower() for n in c["notes"])}
+    if light:
+        out = sorted(concepts.values(), key=lambda c: (not c["name"].lower().startswith(q.strip().lower()),
+                                                       -(len(c["marks"]) + len(c["notes"])), c["name"].lower()))
+        return {"concepts": out, "papers": {}}
 
     papers = list(db.scalars(select(Paper).where(Paper.id.in_(scope)))) if scope is not None else list(db.scalars(select(Paper)))
     text = {p.id: _norm(f"{p.title} {p.abstract or ''}") for p in papers}

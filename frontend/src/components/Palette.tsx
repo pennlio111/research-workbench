@@ -32,6 +32,7 @@ type Row =
   | { kind: 'paper'; id: string; label: string; hint: string }
   | { kind: 'note'; id: string; label: string; hint: string }
   | { kind: 'question'; id: string; label: string; hint: string }
+  | { kind: 'concept'; id: string; label: string; hint: string }
   | { kind: 'project'; id: string; label: string; hint: string }
   | { kind: 'action'; id: string; label: string; hint: string; run: () => void }
 
@@ -39,6 +40,7 @@ const KIND_LABEL: Record<Row['kind'], string> = {
   paper: 'paper',
   note: 'note',
   question: 'open question',
+  concept: '◆ concept',
   project: 'project',
   action: '',
 }
@@ -57,12 +59,13 @@ export default function Palette({ onClose, initial = '', onSwitch }: {
   const [papers, setPapers] = useState<{ id: string; title: string; year: string }[]>([])
   const [notes, setNotes] = useState<Thought[]>([])
   const [questions, setQuestions] = useState<Thought[]>([])
+  const [concepts, setConcepts] = useState<{ key: string; name: string; hint: string }[]>([])
   const list = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const term = q.trim()
     if (!term) {
-      setPapers([]); setNotes([]); setQuestions([])
+      setPapers([]); setNotes([]); setQuestions([]); setConcepts([])
       return
     }
     const t = window.setTimeout(() => {
@@ -72,6 +75,11 @@ export default function Palette({ onClose, initial = '', onSwitch }: {
       void api.find(term, { kinds: 'paper', limit: 6, deep: true })
         .then((r) => setPapers(r.results.map((h) => ({ id: h.id, title: h.title, year: h.sub }))))
         .catch(() => setPapers([]))
+      // Your ◆ concepts — labelled on a paper or marked in a note.
+      void api.findMyConcepts(term).then((r) => setConcepts(r.concepts.slice(0, 4).map((c) => {
+        const n = c.marks.length + (c.notes?.length ?? 0)
+        return { key: c.key, name: c.name, hint: `${n} place${n === 1 ? '' : 's'}` }
+      }))).catch(() => setConcepts([]))
       void api.thoughts({ q: term, limit: 6 }).then((r) => setNotes(r.thoughts)).catch(() => setNotes([]))
       void api.openQuestions().then((r) =>
         setQuestions(r.questions.filter((x) => x.title.toLowerCase().includes(term.toLowerCase())).slice(0, 4)),
@@ -127,6 +135,7 @@ export default function Palette({ onClose, initial = '', onSwitch }: {
     }
 
     // Then content — the half that is hard to find.
+    for (const c of concepts) out.push({ kind: 'concept', id: c.name, label: c.name, hint: c.hint })
     for (const p of papers) out.push({ kind: 'paper', id: p.id, label: p.title, hint: String(p.year || '') })
     for (const t of questions) out.push({ kind: 'question', id: t.id, label: t.title || 'untitled', hint: '' })
     for (const t of notes) {
@@ -142,7 +151,7 @@ export default function Palette({ onClose, initial = '', onSwitch }: {
       if (!term || a.label.toLowerCase().includes(term) || a.hint.includes(term)) out.push(a)
     }
     return out.slice(0, 24)
-  }, [q, papers, notes, questions, projects, projectId, actions])
+  }, [q, papers, notes, questions, concepts, projects, projectId, actions])
 
   useEffect(() => setAt(0), [q])
 
@@ -155,12 +164,18 @@ export default function Palette({ onClose, initial = '', onSwitch }: {
         useStore.getState().toast('Every window is pinned — unpin one (📌 on its tab) to open this', 'err')
       return onClose()
     }
+    if (row.kind === 'concept') {
+      // The bank, across everything, found down to this concept.
+      const p = current ?? projects[0]
+      if (p) return go(`${projectPath(p, 'concept-bank')}?scope=everything&q=${encodeURIComponent(row.id)}`)
+      return onClose()
+    }
     if (row.kind === 'project') {
       const p = projects.find((x) => x.id === row.id)
       return go(p ? projectPath(p) : '/')
     }
     go(`/notebook?t=${row.id}`)
-  }, [go, projects, navigate, onClose])
+  }, [go, projects, current, navigate, onClose])
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
