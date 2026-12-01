@@ -1,0 +1,25 @@
+.venv/
+__pycache__/
+*.pyc
+# No trailing slash: a worktree symlinks this at the main checkout's copy,
+# and a directory pattern does not match a symlink — which is how an
+# absolute, machine-specific path nearly got committed.
+frontend/node_modules
+.venv
+frontend/dist/
+.DS_Store
+frontend/tsconfig.tsbuildinfo
+.pytest_cache/
+
+# The database lives in ~/.research-workbench; anything here is a stray.
+backend/workbench.db*
+
+# The Mac app bundle — a build artefact that bakes in an absolute path, so it
+# is never the same on two machines. Rebuild it with `make app`.
+build/
+
+# Claude Code's local settings and session files — personal, never shipped.
+.claude/
+
+# Node and uv that scripts/install.sh fetched for this checkout.
+.tools/

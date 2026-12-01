@@ -1,0 +1,762 @@
+/*  Touch, tablets, and small screens
+ *  ==========================================================================
+ *
+ *  Loaded after `app.css`, and it is the last stylesheet on purpose: almost
+ *  everything here is a narrower-viewport or coarser-pointer override of a
+ *  rule that has already been stated, and stating them together keeps the
+ *  desktop stylesheet readable as the thing it is.
+ *
+ *  Three queries do the work, and they mean different things:
+ *
+ *    (max-width: …)     how much room there is. A tablet in portrait and a
+ *                       half-width desktop window want the same layout.
+ *    (pointer: coarse)  what is doing the pointing. A finger is about 9mm
+ *                       across; a cursor is one pixel.
+ *    (hover: none)      whether anything can be revealed by pointing at it
+ *                       without committing to a tap. An iPad with a Magic
+ *                       Keyboard says it can, and gets the desktop behaviour.
+ *
+ *  They are kept separate rather than rolled into one "is it an iPad" query
+ *  because they come apart constantly: a trackpad on a tablet, a touchscreen
+ *  laptop, a narrow window on a desktop.
+ */
+
+/* ==========================================================================
+   Foundations
+   ========================================================================== */
+
+html {
+  /* Safari enlarges text when a page is rotated into landscape, which pushes
+     everything measured in `ch` out of the column it was sized for. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* `height: 100%` resolves against a viewport that iOS Safari measures with its
+   toolbars retracted, so the bottom of the app hides behind them until you
+   scroll. `dvh` is the same number the browser is actually showing. */
+@supports (height: 100dvh) {
+  #root {
+    height: 100dvh;
+  }
+}
+
+body {
+  /* Nothing above the shell scrolls, so a drag that reaches the top of a list
+     should stop there rather than peeling the whole app down off the screen. */
+  overscroll-behavior: none;
+}
+
+/* The grey flash Safari paints over anything tapped. It fires on scroll-starts
+   too, which makes a list flicker as it is flung; every control here already
+   has an `:active` state that says the same thing more precisely. */
+button,
+a,
+[role='button'],
+label,
+summary,
+.rail-item,
+.rail-proj {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Opts out of the 300ms wait for a possible double-tap. Only on things that
+   are tapped: the page stack wants its double-tap, and says so below. */
+button,
+a,
+input,
+select,
+textarea,
+label,
+summary,
+[role='button'],
+[role='tab'] {
+  touch-action: manipulation;
+}
+
+/* iOS gives a scrolling element momentum only if it is a scroll container in
+   its own right, which these already are — but it also lets a fling started
+   inside one continue into its parent, and the reader's nested panes then
+   scroll two things at once. */
+.pane,
+.inspector-body,
+.rail-nav,
+.view,
+.page-stack,
+.compare-stack {
+  overscroll-behavior: contain;
+}
+
+/* ==========================================================================
+   Safe areas
+
+   `viewport-fit=cover` in the document head is what lets the app paint into
+   the rounded corners; these are what keep anything readable out of them.
+   Every `env()` here is 0 on a machine with no notch and no home indicator,
+   so this costs nothing anywhere else.
+   ========================================================================== */
+
+.shell {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Anything pinned to the viewport is outside the shell's padding and has to
+   repeat it for itself — and to get out of the way of the keyboard, which the
+   shell's padding knows nothing about either. `--kb` is published by
+   `trackKeyboard` in `viewport.ts` and is 0 whenever there is no keyboard. */
+.toasts {
+  margin-bottom: calc(env(safe-area-inset-bottom) + var(--kb, 0px));
+  transition: margin-bottom 220ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.modal {
+  margin-bottom: env(safe-area-inset-bottom);
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px);
+}
+
+/* ==========================================================================
+   Reveal-on-touch
+
+   Six controls in this app appear on hover. With no hover there is no way to
+   ask for them, so where a pointer would have summoned them, a finger simply
+   finds them already there. They are quiet enough to live at rest.
+   ========================================================================== */
+
+@media (hover: none) {
+  .sort-caret {
+    opacity: 0.3;
+  }
+  .minimap-hide,
+  .ask-acts,
+  .ask-pic-x,
+  .thread-beside,
+  .ep-sub .btn {
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   Coarse pointers
+   ========================================================================== */
+
+@media (pointer: coarse) {
+  /* iOS zooms the whole page when a field smaller than 16px takes focus, and
+     does not zoom back out — which is why every app that skips this ends up
+     scrolled sideways the first time you search something. The app's own
+     scale is unchanged; only the text inside the control grows. */
+  .input,
+  .select,
+  .textarea,
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  /* Fields are the one place worth spending vertical room: a 24px-high input
+     is a 24px-high target, and there is no second chance at hitting it. */
+  .input,
+  .select {
+    min-height: 38px;
+  }
+
+  /* `.input.grow` is `flex: 1`, which is `flex-basis: 0` — it takes what is
+     left rather than asking for anything. That is right in a bar of small
+     controls and wrong in a bar of large ones: at 16px the buttons beside it
+     grow, the leftovers shrink, and the library's search field ends up four
+     characters wide. Given a real basis it holds its ground, and the floor
+     under it makes the row wrap rather than crush it. */
+  .input.grow {
+    flex: 1 1 200px;
+    min-width: 150px;
+  }
+
+  /* Buttons that carry a word are already wide enough; it is the height that
+     is drawn for a cursor. */
+  .btn {
+    min-height: 38px;
+  }
+  .btn.tiny {
+    min-height: 32px;
+  }
+
+  /* The icon-sized controls. Each is square and small by design — a pen in a
+     tray, a star in a table row — so rather than inflating them and unpicking
+     the rows they sit in, the *target* grows around the drawing. The pad is
+     centred on the control, transparent, and outside the flow, so nothing
+     moves and nothing is covered that was not already adjacent.
+
+     `position` is not set here: every one of these is already positioned, or
+     is `inline-flex` with nothing absolutely placed inside it, and forcing
+     `relative` onto a control that had chosen `absolute` would move it. */
+  .tool-btn,
+  .star-btn,
+  .seg-btn,
+  .navstep,
+  .fchip,
+  .minimap-hide,
+  .pic-zoom-step,
+  .thread-beside,
+  .ask-act {
+    position: relative;
+  }
+  .tool-btn::after,
+  .star-btn::after,
+  .seg-btn::after,
+  .navstep::after,
+  .fchip::after,
+  .minimap-hide::after,
+  .pic-zoom-step::after,
+  .thread-beside::after,
+  .ask-act::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+
+  /* Rows in a list are the primary target on a tablet and were sized for a
+     cursor that never misses. */
+  .rail-item,
+  .rail-proj,
+  .toc-row,
+  .tab {
+    min-height: 44px;
+  }
+  .table tbody td {
+    padding-top: 9px;
+    padding-bottom: 9px;
+  }
+
+  /* Drag handles: a 7px-wide grip is not a touch target at all, and there is
+     nothing useful to do about that — so the panes they size are given
+     sensible widths below instead, and the grips stay out of the way. */
+  .col-grip,
+  .inspector-grip,
+  .compare-grip,
+  .contents-grip {
+    display: none;
+  }
+}
+
+/* One finger pans the page; two are a pinch, and the reader handles that one
+   itself so that zooming re-renders the PDF instead of magnifying a bitmap of
+   it — see the `gesturechange` listener in `views/Reader.tsx`. Leaving
+   `pinch-zoom` in this list would hand the gesture to the browser, which would
+   zoom the whole interface and blur the type. */
+.page-stack,
+.compare-stack {
+  touch-action: pan-x pan-y;
+}
+
+/* The text layer is what a finger drags across to make a highlight. iOS will
+   happily start a page-pan instead unless the layer says selection is what it
+   is for. */
+.textLayer {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ==========================================================================
+   The rail becomes a drawer
+
+   1080px, so that every iPad in landscape keeps the rail as a column and every
+   iPad in portrait — including the 12.9" at 1024 — gets the drawer. A desktop
+   window dragged narrow crosses the same line and gets the same thing.
+   ========================================================================== */
+
+.rail-toggle,
+.rail-scrim {
+  display: none;
+}
+
+@media (max-width: 1080px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rail {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 60;
+    width: min(288px, 84vw);
+    border-right: var(--line);
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.55);
+    transform: translateX(-100%);
+    transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1);
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+  }
+  .shell.rail-out .rail {
+    transform: none;
+  }
+
+  /* Closed, the drawer is off-screen but still focusable — tabbing would walk
+     into a menu nobody can see. */
+  .shell:not(.rail-out) .rail {
+    visibility: hidden;
+  }
+  .shell.rail-out .rail {
+    visibility: visible;
+  }
+
+  .rail-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    border: 0;
+    padding: 0;
+    background: rgba(4, 7, 11, 0.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 180ms ease;
+  }
+  .shell.rail-out .rail-scrim {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .rail-toggle {
+    display: inline-flex;
+  }
+  /* No open/closed state on the button. Open, the drawer covers exactly the
+     corner the button is in — an X drawn there would never be seen, and the
+     way out is the same one every drawer has: tap the page behind it, or
+     Escape. */
+}
+
+/* ==========================================================================
+   The top bar, tightened
+
+   It carries eight things at desk width. Below, they leave in order of how
+   easily they are found again somewhere else.
+   ========================================================================== */
+
+@media (max-width: 1080px) {
+  .topbar {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 760px) {
+  /* The glyph alone. It is the primary action and keeps its colour, so it is
+     still the one obviously-different thing in the bar. */
+  .btn-capture .btn-word {
+    display: none;
+  }
+  .crumb {
+    max-width: 40vw;
+  }
+  /* The trail keeps its last two steps; the portfolio is a step further up
+     than a phone's bar has room for, and the drawer has it at the top. */
+  .navpair {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Master and detail, stacked
+
+   Every one of these is a wide pane with a narrow one beside it. Below the
+   width where the narrow one still holds a sentence, they stop being columns
+   and become rows — the list above, its detail below, both on screen and both
+   scrolling on their own.
+
+   Deliberately not an overlay. An overlay needs something to dismiss it, and
+   these panels have no close button because at desk width they never needed
+   one; a finger would open the detail and have no way back to the list.
+   ========================================================================== */
+
+@media (max-width: 1000px) {
+  /* Flex, not a narrower grid.
+   *
+   * Three views set this element's columns inline — Themes with two panels or
+   * three depending on what is focused, Studio with one — and an inline style
+   * cannot be answered by a stylesheet without `!important`. It also means the
+   * number of children is not knowable here, so a fixed set of rows would be
+   * wrong for at least one of them.
+   *
+   * A flex column is right for all of them: grid properties are simply ignored
+   * on a flex container, inline ones included, and however many panels there
+   * are they stack and share what is left.
+   *
+   * `.split` is also worn by the reader's page column, where the same word
+   * means a flex row holding the compare pane. That one is left alone.
+   */
+  .split:not(.read-col) {
+    display: flex;
+    flex-direction: column;
+  }
+  .split:not(.read-col) > * {
+    min-height: 0;
+    min-width: 0;
+  }
+  /* Two shares to the thing being worked on, one to each panel about it — so
+     a single panel takes a third, and two take a quarter each. */
+  .split:not(.read-col) > .pane {
+    flex: 2 1 0;
+  }
+  .split:not(.read-col) > .inspector {
+    flex: 1 1 0;
+    min-height: 170px;
+    border-left: 0;
+    border-top: var(--line);
+  }
+
+  /* Pairs that only ever held two short fields. */
+  .field-row,
+  .spend-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .score-row {
+    grid-template-columns: minmax(0, 1fr) 72px;
+    row-gap: 2px;
+  }
+  .score-row > :nth-child(3) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ==========================================================================
+   The reader
+
+   The one view where stacking is the wrong answer: the thing above would be a
+   forty-page document, and the panel below it would never be seen again. So
+   the panel overlays the page instead, and the button that opened it is still
+   there to shut it — see `panelOpen` in `views/Reader.tsx`.
+   ========================================================================== */
+
+@media (max-width: 1080px) {
+  /* The reader sets its own columns inline, from two drag-resized widths that
+     do not exist at this size — the grips are gone and the panel is no longer
+     in the grid. An inline style can only be answered this way. */
+  .reader {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .reader > .inspector,
+  .reader > .contents {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    z-index: 30;
+    width: min(400px, 86vw);
+    box-shadow: 0 0 34px rgba(0, 0, 0, 0.5);
+    transition: transform 180ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .reader > .inspector {
+    right: 0;
+    border-left: var(--line);
+  }
+  .reader > .contents {
+    left: 0;
+    border-right: var(--line);
+  }
+  .reader.panel-shut > .inspector {
+    transform: translateX(100%);
+    visibility: hidden;
+  }
+
+  /* The pen tray wraps rather than pushing the page title off the bar. */
+  .reader-view .toolbar {
+    flex-wrap: wrap;
+    row-gap: 5px;
+    height: auto;
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+  .reader-title {
+    max-width: 42vw;
+  }
+}
+
+/* Compare puts a second document beside the first. Below the width where two
+   columns of a two-column paper fit, they go one above the other — which is
+   also the shape a tablet is usually held in when it is doing this. */
+@media (max-width: 1000px) {
+  .read-col.split {
+    flex-direction: column;
+  }
+  .compare-right {
+    border-left: 0;
+    border-top: var(--line);
+  }
+}
+
+/* ==========================================================================
+   Reading width
+
+   The prose columns are set in `ch` and hold their measure; what they lack on
+   a tablet is the margin around them, which was sized for a window that also
+   had a rail in it.
+   ========================================================================== */
+
+@media (max-width: 1000px) {
+  .pad {
+    padding: 14px;
+  }
+  .inspector-body {
+    padding: 12px 13px 32px;
+  }
+
+}
+
+/* ==========================================================================
+   Wide tables
+
+   A table is the one thing that cannot be reflowed without deciding which
+   columns matter, and that decision belongs to each table. What they all need
+   is to scroll sideways *inside their own pane* rather than making the app do
+   it — which is what `overflow: hidden` on the body would otherwise turn into
+   a column that simply cannot be reached.
+   ========================================================================== */
+
+@media (max-width: 1000px) {
+  /* `.pane` already scrolls both ways, which is what makes a wide table
+     reachable at all. What it does not do is stop the *last* column being
+     mistaken for the edge of the app, so the table is given a floor to sit on
+     that is wider than the pane and obviously scrollable. */
+  .pane > .table {
+    min-width: max-content;
+  }
+}
+
+/* Keyboard hints are left exactly where they are. An iPad with a keyboard
+   attached is one of the main ways this gets read, and the shortcuts work. */
+
+/* ==========================================================================
+   Press
+
+   The single biggest reason a web app feels like a web page on a tablet: a
+   finger presses something and nothing happens for 80 milliseconds, and then
+   the screen changes. A cursor has hover to say "this one" before you commit;
+   a finger has nothing, so the press itself has to answer, in the same frame.
+
+   Safari's own answer is a grey box drawn over the element, which is switched
+   off further up because it also fires on the first frame of a scroll and
+   makes a flung list flash. This is the replacement, and it is two gestures
+   rather than one:
+
+     things with an edge   darken and shrink slightly. The shrink is what
+                           reads as physical — colour alone looks like a state
+                           change, 0.96 looks like a button going down.
+     things that are rows  flash their background only. A row that scales
+                           tears away from the rows above and below it.
+
+   `transition: none` on the way down and the normal easing on the way back is
+   deliberate: a press should be instant and a release should settle.
+   ========================================================================== */
+
+@media (hover: none) {
+  .btn,
+  .seg-btn,
+  .tool-btn,
+  .sel-act,
+  .navstep,
+  .fchip,
+  .chip.clickable,
+  .tag-chip.clickable,
+  .star-btn,
+  .ask-act,
+  .thread-beside,
+  .pic-thumb,
+  .rail-toggle {
+    transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast),
+      transform 220ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .btn:active:not(:disabled),
+  .seg-btn:active:not(:disabled),
+  .tool-btn:active,
+  .sel-act:active,
+  .navstep:active:not(:disabled),
+  .fchip:active,
+  .chip.clickable:active,
+  .tag-chip.clickable:active,
+  .star-btn:active,
+  .ask-act:active,
+  .thread-beside:active,
+  .pic-thumb:active,
+  .rail-toggle:active {
+    transform: scale(0.96);
+    transition: none;
+  }
+
+  /* Colour, on top of the shrink, so the press is legible on a control that is
+     already dark on dark. Kept to the two families that carry their own
+     background; a ghost button shrinking is enough. */
+  .btn:active:not(:disabled) {
+    background: var(--ink-700);
+    color: var(--paper);
+  }
+  .btn.primary:active:not(:disabled) {
+    background: var(--accent-hi);
+  }
+
+  /* Rows. No transform — see the note above. */
+  .rail-item:active,
+.rail-proj:active,
+.table tbody tr:active,
+.toc-row:active,
+.mark-item:active,
+.hit-row:active,
+.beacon-row:active,
+.near-row:active,
+.cluster-row:active,
+.picker-row:active,
+.thread-head:active,
+.thread-paper:active,
+.chunk-paper:active,
+.sr-row:active,
+.tab:active,
+.crumb:active {
+    background: var(--ink-750);
+    transition: none;
+  }
+
+  /* Links inside prose get the same courtesy, without moving the line. */
+  .ref-link:active,
+  .page-cite:active,
+  .markdown a:active,
+  .cite-key a:active,
+  .tag-jump:active {
+    background: var(--ink-700);
+    border-radius: var(--r-sm);
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   Long press
+
+   Hold a finger on a button in a web page and iOS offers to copy the link or
+   save the image. Hold it on a label and it starts selecting the word. Both
+   are correct for a document and wrong for a control, and together they are
+   the clearest tell that a thing is a website wearing an app's icon.
+
+   Switched off per control rather than per region, deliberately. A blanket
+   `user-select: none` on a container is how apps end up unable to copy a
+   paper's title, a DOI or a quote — the things most worth copying live inside
+   containers that also hold buttons.
+   ========================================================================== */
+
+@media (pointer: coarse) {
+  button,
+  a.btn,
+  [role='button'],
+  .rail-item,
+  .rail-proj,
+  .tab,
+  .chip,
+  .count,
+  .glyph,
+  .status-dot,
+  .sel-act,
+  .tool-btn,
+  .seg-btn,
+  svg,
+  .table thead th {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* Everything worth reading keeps both, whatever it sits inside. A PDF's text
+     layer above all: selecting it is how a highlight is made. */
+  .textLayer,
+  .markdown,
+  .prose,
+  .abstract,
+  .quote,
+  .note-body,
+  .mono,
+  input,
+  textarea {
+    -webkit-touch-callout: default;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+}
+
+/* ==========================================================================
+   Scroll indicators
+
+   The app dresses its scrollbars — 9px, a rounded thumb, a track. That is a
+   desktop convention: it assumes a scrollbar is a thing you grab. iOS draws
+   its own, over the content, only while the content is moving, and taking
+   nothing from the width. Handing the job back to it is both more native and
+   9px wider.
+   ========================================================================== */
+
+@media (pointer: coarse) {
+  * {
+    scrollbar-width: none;
+  }
+  ::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* --- the rail, while a thumb is on it ------------------------------------ */
+
+/* `--drawer` is written by `useDrawer` for as long as a drag is live: 0 shut,
+   1 open, and every position in between. The transition is off while it is,
+   because a transition and a finger are two things trying to say where the
+   panel is; letting go removes the property and the class, and the rail eases
+   to whichever end it was thrown at. */
+@media (max-width: 1080px) {
+  .shell.rail-dragging .rail {
+    visibility: visible;
+    transition: none;
+    transform: translateX(calc(-100% + var(--drawer, 0) * 100%));
+  }
+  .shell.rail-dragging .rail-scrim {
+    transition: none;
+    opacity: var(--drawer, 0);
+    pointer-events: auto;
+  }
+  /* A drag in progress must not also be a tap on whatever is underneath. */
+  .shell.rail-dragging .main {
+    pointer-events: none;
+  }
+}
+
+/* ==========================================================================
+   Things that describe a mouse
+
+   Not hidden to save room. Each of these names a gesture that does not exist
+   on the device reading it, and an instruction you cannot follow is worse than
+   no instruction — it reads as a feature that is broken.
+   ========================================================================== */
+
+@media (pointer: coarse) {
+  /* "drag down the boxes · shift-click to extend · ⌘-click a row". Three
+     gestures, none of which a finger has. The checkbox column is in plain
+     sight and tapping it is the whole of the answer. */
+  .tray-hint {
+    display: none;
+  }
+}
+
+/* The working set's row of actions is sized for a bar with a rail beside it.
+   Narrow, it wraps rather than pushing `clear` off the edge — where it is not
+   only unreadable but untappable. */
+@media (max-width: 1000px) {
+  .selection-tray {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    height: auto;
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+}

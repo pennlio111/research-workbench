@@ -1,0 +1,340 @@
+/*  The Search Log — design tokens
+ *
+ *  Two rules hold this together:
+ *    1. Chrome is monochrome ink-slate. Hue is reserved for data — a colour on
+ *       screen always means something (a relation type, a verdict, a cluster,
+ *       a highlighter ink). Never decoration.
+ *    2. Type encodes ontology. Serif is the literature (titles, abstracts,
+ *       notes). Sans is the instrument. Mono is identity and measurement
+ *       (S12, A7, ply 3, 0.842).
+ */
+
+:root {
+  /*
+   * What the platform draws, drawn in our key.
+   *
+   * Checkboxes, scrollbars, number spinners, date pickers and the caret are
+   * rendered by the browser, and this one word decides which palette it uses.
+   * It was pinned to `dark` in a meta tag, which was true right up until the
+   * app grew a light theme — after which a reader on paper-white got a set of
+   * black-backed native controls sitting on it. Declared per theme, it follows
+   * whatever the reader chose.
+   */
+  color-scheme: dark;
+
+  /* Thin and ours, rather than the platform's wide grey slab. `scrollbar-color`
+     inherits, so declaring it once here dresses every scroller in the app;
+     anywhere that wants none says so locally. */
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-500) transparent;
+
+  /* ground */
+  --ink-950: #0e0f12;
+  --ink-900: #131418;
+  --ink-850: #17181c;
+  --ink-800: #1c1d22;
+  --ink-750: #222329;
+  --ink-700: #292b31;
+  --ink-650: #303239;
+  --ink-600: #373a42;
+  --ink-500: #4b4f59;
+  --ink-400: #626772;
+
+  /* figure */
+  --paper: #ececef;
+  --paper-dim: #a3a6ae;
+  /* Both carry words, so both hold 4.5:1 on every ground in this theme. */
+  --paper-faint: #8f939c;
+  --paper-ghost: #868a93;
+
+  /* highlighter inks: the reader's four pens, reused as the data palette */
+  --hl-yellow: #e5c158;
+  --hl-green: #68c68c;
+  --hl-cyan: #4bc3d6;
+  --hl-magenta: #de72a6;
+  /* extended data hues, same family */
+  --hl-orange: #ee9a4d;
+  --hl-red: #e4615c;
+  --hl-violet: #9a8ce8;
+  --hl-lime: #b3cc5e;
+
+  /* semantic aliases — always go through these, never the raw hue */
+  /* Focus is drawn as a ring outside the border, never as a thicker border: a
+     border that grows on focus shifts everything around it by a pixel and the
+     whole form twitches as you tab through it.
+     
+     And drawn in ink, never in a hue — rule 1 above. "This field has the
+     caret" is not a meaning, it is chrome, and tinting it borrows a colour
+     temperature the palette does not own: on the paper theme a cyan ring reads
+     as a control lifted out of somebody else's application. */
+  --focus-ring: rgba(124, 133, 242, 0.35);
+
+  /* The one interface hue: what is selected, what is primary, where you are.
+     Kept clear of the data palette so "this is the current tab" never reads
+     as "this is a cyan relation". */
+  --accent: #7c85f2;
+  --on-accent: #ffffff;
+  --accent-fill: #5e68de;
+  --accent-soft: rgba(124, 133, 242, 0.14);
+  --rail-bg: var(--ink-950);
+  --ok: var(--hl-green);
+  --warn: var(--hl-orange);
+  --bad: var(--hl-red);
+  /* Waiting its turn: neither good nor bad, so barely a hue at all. */
+  --slate: #7f8ea3;
+  --insight: var(--hl-violet);
+  --pending: var(--paper-faint);
+
+  --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'SF Mono', Menlo, monospace;
+  --font-text: 'IBM Plex Serif', Georgia, 'Times New Roman', serif;
+  /* A note read as a note: a legible handwriting face, clear digits and signs. */
+  --font-hand: 'Shantell Sans Variable', 'Shantell Sans', 'LXGW WenKai Screen', 'Inter Variable', sans-serif;
+  /* What you write: a clean, modern sans made for reading on screen. */
+  --font-note: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  --fs-micro: 11px;
+  --fs-tiny: 12px;
+  --fs-small: 13px;
+  --fs-base: 14px;
+  --fs-lg: 15.5px;
+  --fs-title: 20px;
+  --fs-display: 26px;
+
+  --row-h: 32px;
+  --rail-w: 240px;
+  --topbar-h: 48px;
+  --inspector-w: 400px;
+  /* Pages you read down — lists, forms, settings. Maps, tables and the reader
+     take what there is. */
+  --page-max: 1280px;
+  --ctl-h: 30px;
+
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 10px;
+
+  /* Lifted out of app.css so a theme can move them: the lit face of a filled
+     button, and the scrim a modal drops over the app. */
+  --accent-hi: #949cf6;
+  --bad-hi: #ef7671;
+  --scrim: rgba(6, 9, 14, 0.72);
+  --scrim-soft: rgba(6, 9, 14, 0.5);
+
+  --line: 1px solid var(--ink-600);
+  --line-soft: 1px solid var(--ink-700);
+  --shadow-panel: 0 12px 40px -12px rgba(0, 0, 0, 0.75);
+
+  --t-fast: 110ms cubic-bezier(0.32, 0.72, 0.35, 1);
+  --t-med: 200ms cubic-bezier(0.32, 0.72, 0.35, 1);
+}
+
+/*  Light mode.
+ *
+ *  The same design, not a second one: every token keeps its job and only its
+ *  value moves. The ink ramp is what inverts — in the dark theme it climbs from
+ *  the ground towards the chrome that must be seen against it, and here it
+ *  climbs the other way, from the page down into the ink. Nothing in app.css
+ *  needs to know which theme is on.
+ *
+ *  The hues are not the dark ones lightened. A stroke that carries on a near
+ *  black ground disappears on paper, so each one is taken down in lightness and
+ *  up in saturation until it holds the same weight against white — the role a
+ *  colour plays is what stays fixed, never the colour.
+ *
+ *  The PDF page is white in both themes, so the marker fills and the ink
+ *  strokes laid over it are deliberately *not* re-declared here: they are
+ *  already tuned for paper, and a reader's yellow must not change because the
+ *  chrome around it did.
+ */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  /* ground */
+  --ink-950: #ffffff;
+  --ink-900: #fcfcfd;
+  --ink-850: #f6f6f8;
+  --ink-800: #f0f0f3;
+  --ink-750: #e9e9ed;
+  --ink-700: #e2e2e7;
+  --ink-650: #d9d9df;
+  --ink-600: #d0d0d7;
+  --ink-500: #a9aab3;
+  --ink-400: #868892;
+
+  /* figure */
+  --paper: #1b1c20;
+  --paper-dim: #4e5059;
+  --paper-faint: #5f626b;
+  --paper-ghost: #666973;
+
+  --accent: #4f5ad6;
+  --accent-fill: #4f5ad6;
+  --accent-soft: rgba(79, 90, 214, 0.1);
+  --rail-bg: var(--ink-850);
+
+  /* highlighter inks, taken down until they carry on white */
+  --hl-yellow: #a37605;
+  --hl-green: #1c7a4b;
+  --hl-cyan: #0b7590;
+  --hl-magenta: #ab3a70;
+  --hl-orange: #b05a0f;
+  --hl-red: #bd382e;
+  --hl-violet: #574ac0;
+  --hl-lime: #6b8710;
+
+  --focus-ring: rgba(79, 90, 214, 0.28);
+
+  --accent-hi: #3f49c0;
+  --bad-hi: #9c2b22;
+  --slate: #64748b;
+
+  --shadow-panel: 0 12px 40px -14px rgba(26, 32, 40, 0.26);
+  --scrim: rgba(26, 32, 40, 0.42);
+  --scrim-soft: rgba(26, 32, 40, 0.28);
+}
+
+/* The one place the PDF has to answer to the theme: its own drop shadow, which
+   is a hole punched in the ground in the dark theme and a lift off it here. */
+:root[data-theme='light'] .page {
+  box-shadow: 0 2px 14px -4px rgba(26, 32, 40, 0.22);
+}
+
+/* --- marker inks ----------------------------------------------------------
+   The six pens are pigments, not interface hues, and they get their own scale
+   for two reasons.
+
+   First, they do not follow the theme. A mark is laid on the PDF's own paper,
+   and that paper stays white whichever theme the app is wearing — so a pen
+   tuned to carry on the app's ground is tuned against the wrong background.
+   That is what made them muddy: `--hl-*` is taken down on the light theme so
+   it can be *read as text*, and the pens were borrowing it.
+
+   Second, they are allowed to be loud. `--hl-*` is the data palette and pays
+   for contrast against the ground on both themes; a pen pays for nothing — a
+   highlighter that whispers is a broken highlighter.
+
+   Three roles per pigment, because one colour cannot do all three jobs:
+     --pen-<hue>        the ink. Swatches, brush strokes, pin dots: anything
+                        that is a *fill*, where full saturation reads.
+     --pen-<hue>-wash   the ink laid down as marker over text. Multiplied, so
+                        the glyphs stay black and only the paper takes colour.
+     --pen-<hue>-line   the ink drawn down until 2px of it reads on white. A
+                        real marker's stroke is darker at its edge than in its
+                        body, so this is the same pen, not a different one.
+   `--pen-<hue>-ui` picks whichever of ink/line survives the app's own ground,
+   and is the only one of the four that is theme-aware. */
+:root {
+  --pen-yellow: #ffd21e;
+  --pen-green: #2fdc6e;
+  --pen-cyan: #17ccf0;
+  --pen-magenta: #ff4fa8;
+  --pen-orange: #ff8c26;
+  --pen-violet: #9a6bff;
+  --pen-lime: #b6e825;
+
+  /* Alpha per pigment, not one shared number: yellow is nearly white already
+     and needs to be laid on thick, violet would bury the text at the same
+     weight. Tuned so each lands at about the same apparent strength. */
+  --pen-yellow-wash: rgba(255, 210, 30, 0.82);
+  --pen-green-wash: rgba(47, 220, 110, 0.72);
+  --pen-cyan-wash: rgba(23, 204, 240, 0.7);
+  --pen-magenta-wash: rgba(255, 79, 168, 0.68);
+  --pen-orange-wash: rgba(255, 140, 38, 0.72);
+  --pen-violet-wash: rgba(154, 107, 255, 0.66);
+  --pen-lime-wash: rgba(182, 232, 37, 0.74);
+
+  --pen-yellow-line: #c78f00;
+  --pen-green-line: #0f9e4d;
+  --pen-cyan-line: #0090b8;
+  --pen-magenta-line: #d01a70;
+  --pen-orange-line: #d95f00;
+  --pen-violet-line: #6337d6;
+  --pen-lime-line: #7e9c00;
+
+  /* On the dark theme's ground the raw ink is the legible one. */
+  --pen-yellow-ui: var(--pen-yellow);
+  --pen-green-ui: var(--pen-green);
+  --pen-cyan-ui: var(--pen-cyan);
+  --pen-magenta-ui: var(--pen-magenta);
+  --pen-orange-ui: var(--pen-orange);
+  --pen-violet-ui: var(--pen-violet);
+  --pen-lime-ui: var(--pen-lime);
+}
+
+/* On cream, fluorescent ink vanishes — the same pen, drawn down. */
+:root[data-theme='light'] {
+  --pen-yellow-ui: var(--pen-yellow-line);
+  --pen-green-ui: var(--pen-green-line);
+  --pen-cyan-ui: var(--pen-cyan-line);
+  --pen-magenta-ui: var(--pen-magenta-line);
+  --pen-orange-ui: var(--pen-orange-line);
+  --pen-violet-ui: var(--pen-violet-line);
+  --pen-lime-ui: var(--pen-lime-line);
+}
+
+/* The marker layer over the PDF. Aliases, so the fill rules read as "the
+   marker colour" and the pigment is defined in exactly one place. */
+:root {
+  --mark-yellow: var(--pen-yellow-wash);
+  --mark-green: var(--pen-green-wash);
+  --mark-cyan: var(--pen-cyan-wash);
+  --mark-magenta: var(--pen-magenta-wash);
+  --mark-orange: var(--pen-orange-wash);
+  --mark-violet: var(--pen-violet-wash);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--ink-900);
+  color: var(--paper);
+  font-family: var(--font-ui);
+  font-size: var(--fs-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+::selection {
+  background: rgba(124, 133, 242, 0.3);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--ink-650);
+  border-radius: 5px;
+  border: 2px solid var(--ink-900);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink-500);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

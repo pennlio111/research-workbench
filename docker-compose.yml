@@ -1,0 +1,14 @@
+# docker compose up --build   →   http://127.0.0.1:8420
+services:
+  workbench:
+    build: .
+    # Bound to this machine only. The workbench has no accounts; anyone who can
+    # reach the port can read the library.
+    ports:
+      - "127.0.0.1:8420:8420"
+    volumes:
+      - workbench-data:/data
+    restart: unless-stopped
+
+volumes:
+  workbench-data:

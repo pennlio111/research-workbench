@@ -1,0 +1,261 @@
+{
+  "version": "workbench-bundle/1",
+  "scope": "tutorial",
+  "about": "The walk-through project. Made up for the tutorial: the steps, numbers and notes are invented; the papers are real and their summaries are written for this tutorial.",
+  "papers": [
+    {
+      "id": "t-attention",
+      "title": "Attention Is All You Need",
+      "authors": ["Vaswani, A.", "Shazeer, N.", "Parmar, N.", "Uszkoreit, J.", "Jones, L.", "Gomez, A. N.", "Kaiser, L.", "Polosukhin, I."],
+      "year": 2017,
+      "venue": "NeurIPS",
+      "arxiv_id": "1706.03762",
+      "url": "https://arxiv.org/abs/1706.03762",
+      "abstract": "Tutorial summary: the transformer — a sequence model built from attention alone, no recurrence. The architecture every other paper in this project trains.",
+      "status": "read",
+      "tags": ["architecture"],
+      "notes": [
+        {
+          "title": "Why it is here",
+          "content": "The baseline everything in this project starts from. Marked **read**: it sits in the Read column of the reading board on the Overview."
+        }
+      ]
+    },
+    {
+      "id": "t-grokking",
+      "title": "Grokking: Generalization Beyond Overfitting on Small Algorithmic Datasets",
+      "authors": ["Power, A.", "Burda, Y.", "Edwards, H.", "Babuschkin, I.", "Misra, V."],
+      "year": 2022,
+      "arxiv_id": "2201.02177",
+      "url": "https://arxiv.org/abs/2201.02177",
+      "abstract": "Tutorial summary: small transformers on modular arithmetic can memorise the training set first and only much later — long after training loss is flat — snap to a solution that generalises.",
+      "status": "reading",
+      "starred": true,
+      "tags": ["arithmetic", "generalisation"],
+      "notes": [
+        {
+          "title": "Reading notes",
+          "content": "Generalisation arrives late and suddenly. If carrying is a separate skill, maybe it groks on its own schedule — see the orange idea on the Studio board, sent from this paper.\n\nTry it: open this paper (it fetches the PDF from arXiv), select a sentence and press **💡 idea** to send your own."
+        }
+      ]
+    },
+    {
+      "id": "t-progress",
+      "title": "Progress measures for grokking via mechanistic interpretability",
+      "authors": ["Nanda, N.", "Chan, L.", "Lieberum, T.", "Smith, J.", "Steinhardt, J."],
+      "year": 2023,
+      "venue": "ICLR",
+      "arxiv_id": "2301.05217",
+      "url": "https://arxiv.org/abs/2301.05217",
+      "abstract": "Tutorial summary: reverse-engineers the algorithm a small transformer learns for modular addition, and uses it to track progress that the loss curve hides.",
+      "status": "to_read",
+      "tags": ["interpretability"]
+    },
+    {
+      "id": "t-teaching",
+      "title": "Teaching Arithmetic to Small Transformers",
+      "authors": ["Lee, N.", "Sreenivasan, K.", "Lee, J. D.", "Lee, K.", "Papailiopoulos, D."],
+      "year": 2023,
+      "arxiv_id": "2307.03381",
+      "url": "https://arxiv.org/abs/2307.03381",
+      "abstract": "Tutorial summary: how the format of the training data — reversing the answer's digits, writing out intermediate steps — changes how well a small transformer learns addition.",
+      "status": "read",
+      "tags": ["arithmetic", "data format"],
+      "notes": [
+        {
+          "title": "What we took from it",
+          "content": "Reversing the output digits lets the model produce the lowest digit first, the way you carry by hand. Step A2 on the trajectory tries exactly this."
+        }
+      ]
+    },
+    {
+      "id": "t-abacus",
+      "title": "Transformers Can Do Arithmetic with the Right Embeddings",
+      "authors": ["McLeish, S.", "Bansal, A.", "Stein, A.", "Jain, N.", "Kirchenbauer, J.", "Bartoldson, B. R.", "Kailkhura, B.", "Bhatele, A.", "Geiping, J.", "Schwarzschild, A.", "Goldstein, T."],
+      "year": 2024,
+      "venue": "NeurIPS",
+      "arxiv_id": "2405.17399",
+      "url": "https://arxiv.org/abs/2405.17399",
+      "abstract": "Tutorial summary: give each digit an embedding for its position inside its number, and transformers trained on short sums add much longer ones.",
+      "status": "paused",
+      "tags": ["arithmetic", "embeddings"],
+      "notes": [
+        {
+          "title": "Paused at the method",
+          "content": "Put down after the method section — step A3 borrowed the idea before the experiments were read. **Paused** means started and set aside; drag it back to Reading on the Overview when you pick it up."
+        }
+      ]
+    },
+    {
+      "id": "t-curriculum",
+      "title": "Curriculum Learning",
+      "authors": ["Bengio, Y.", "Louradour, J.", "Collobert, R.", "Weston, J."],
+      "year": 2009,
+      "venue": "ICML",
+      "doi": "10.1145/1553374.1553380",
+      "abstract": "Tutorial summary: training on examples ordered from easy to hard can speed learning and improve where it ends up.",
+      "status": "unread",
+      "tags": ["training"],
+      "notes": [
+        {
+          "title": "Undecided",
+          "content": "**Unread** means you have not decided about it yet, so it stays in the Library and not on the reading board. Set it to *to read* (here, in the Library, or in the reader's status pill) to put it on the board."
+        }
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "key": "tutorial",
+      "name": "Tutorial · teaching a tiny transformer to add",
+      "description": "A made-up project to learn the workbench on. Follow the walk-through on the Overview; its last step deletes the project when you are done.",
+      "kind": "research",
+      "paper_ids": ["t-attention", "t-grokking", "t-progress", "t-teaching", "t-abacus", "t-curriculum"],
+      "trajectory": {
+        "current_state": "S3",
+        "states": {
+          "S0": {
+            "title": "Baseline: a 2-layer transformer adds 3-digit numbers",
+            "summary": "99% on held-out 3-digit sums. The question is whether it learned addition or learned these numbers.",
+            "status": "default",
+            "created_at": "2026-09-01T10:00:00+00:00"
+          },
+          "S1": {
+            "title": "It does not extrapolate to longer numbers",
+            "summary": "Whatever it learned is tied to length 3.",
+            "parent_action": "A1",
+            "status": "default",
+            "created_at": "2026-09-03T10:00:00+00:00"
+          },
+          "S2": {
+            "title": "Reversed answers: longer sums half work",
+            "summary": "Writing the answer lowest digit first got 4-digit accuracy to 61%.",
+            "parent_action": "A2",
+            "status": "default",
+            "created_at": "2026-09-08T10:00:00+00:00"
+          },
+          "S3": {
+            "title": "Position embeddings carry it to 88% — long carry chains still fail",
+            "summary": "Digit-position embeddings beat reversal. What is left is almost all sums where a carry runs across three or more digits.",
+            "parent_action": "A3",
+            "status": "default",
+            "open_questions": [
+              "Is the failure in the carry itself, or in attending to the right digit?",
+              "Would training easy carries first (a curriculum) fix long chains?"
+            ],
+            "created_at": "2026-09-15T10:00:00+00:00"
+          }
+        },
+        "actions": {
+          "A1": {
+            "title": "Test on 4-digit sums",
+            "from_state": "S0",
+            "hypothesis": "If it learned the algorithm, length should not matter.",
+            "status": "complete",
+            "created_at": "2026-09-02T10:00:00+00:00"
+          },
+          "A2": {
+            "title": "Reverse the digits of the answer",
+            "from_state": "S1",
+            "hypothesis": "Producing the lowest digit first matches how carries flow (Lee et al.).",
+            "status": "complete",
+            "created_at": "2026-09-05T10:00:00+00:00"
+          },
+          "A3": {
+            "title": "Add digit-position embeddings",
+            "from_state": "S2",
+            "hypothesis": "The model loses track of which digit it is on; tell it (McLeish et al.).",
+            "status": "complete",
+            "created_at": "2026-09-11T10:00:00+00:00"
+          },
+          "A4": {
+            "title": "Train 10× longer with strong weight decay, hoping it groks",
+            "from_state": "S2",
+            "hypothesis": "Generalisation might just arrive late, as in the grokking paper.",
+            "status": "complete",
+            "created_at": "2026-09-10T10:00:00+00:00"
+          }
+        },
+        "observations": {
+          "O1": {
+            "title": "4-digit accuracy: 3%",
+            "summary": "Near chance. It memorised length-3 patterns.",
+            "from_action": "A1",
+            "verdict": "dead_end",
+            "primary_metric": {"name": "4-digit accuracy", "value": 3, "unit": "%", "higher_is_better": true},
+            "created_at": "2026-09-03T09:00:00+00:00"
+          },
+          "O2": {
+            "title": "Reversed: 4-digit accuracy 61%",
+            "summary": "The data format matters more than the model size.",
+            "from_action": "A2",
+            "verdict": "success",
+            "primary_metric": {"name": "4-digit accuracy", "value": 61, "unit": "%", "higher_is_better": true},
+            "created_at": "2026-09-08T09:00:00+00:00"
+          },
+          "O3": {
+            "title": "Position embeddings: 88%; errors cluster on long carries",
+            "summary": "Almost every remaining error has a carry chain of 3+ digits.",
+            "from_action": "A3",
+            "verdict": "insight",
+            "primary_metric": {"name": "4-digit accuracy", "value": 88, "unit": "%", "higher_is_better": true},
+            "created_at": "2026-09-15T09:00:00+00:00"
+          },
+          "O4": {
+            "title": "No grokking after 50k steps",
+            "summary": "Train accuracy 100%, test flat at 60%. Not worth the compute at this size.",
+            "from_action": "A4",
+            "verdict": "dead_end",
+            "primary_metric": {"name": "4-digit accuracy", "value": 60, "unit": "%", "higher_is_better": true},
+            "created_at": "2026-09-12T09:00:00+00:00"
+          }
+        }
+      },
+      "ideas": [
+        {
+          "kind": "spark",
+          "title": "Carries might grok on their own schedule",
+          "body": "> Generalisation arrives late and suddenly.\n\nIf carrying is a separate circuit from digit-wise adding, it may need its own data — or its own time — to appear.",
+          "origin": "reading",
+          "status": "seed",
+          "source_paper_ids": ["t-grokking"],
+          "created_at": "2026-09-14T10:00:00+00:00"
+        },
+        {
+          "kind": "spark",
+          "title": "Probe which attention head looks at the carry digit",
+          "body": "- if no head attends to the neighbour digit on long chains, the failure is attention, not arithmetic",
+          "origin": "manual",
+          "status": "seed",
+          "created_at": "2026-09-15T12:00:00+00:00"
+        },
+        {
+          "kind": "spark",
+          "title": "Scratchpad: write each carry out as a token",
+          "body": "Make the carry visible instead of asking the model to hold it.",
+          "origin": "manual",
+          "status": "exploring",
+          "source_paper_ids": ["t-teaching"],
+          "created_at": "2026-09-16T10:00:00+00:00"
+        },
+        {
+          "kind": "proposal",
+          "title": "Curriculum by carry-chain length",
+          "body": "Order training by the longest carry chain in each sum: none, then 1, 2, 3+.",
+          "starts_from": "S3 — 88%, failures on long carry chains",
+          "hypothesis": "Long carries fail because they are rare in random sums; seeing them in order of difficulty fixes it.",
+          "method": "Same model as A3. Bucket the training set by carry length and train through the buckets in order. Compare with A3 at equal steps.",
+          "expected_signal": "Accuracy on 3+ carry sums rises above 80% with no loss elsewhere. If it does not move, the problem is not data frequency.",
+          "risk": "The model forgets short carries while learning long ones.",
+          "rationale": "Curriculum learning (Bengio et al.) and the error pattern in O3.",
+          "after": "S3",
+          "origin": "manual",
+          "status": "exploring",
+          "source_paper_ids": ["t-curriculum"],
+          "effort": "1 day",
+          "created_at": "2026-09-16T12:00:00+00:00"
+        }
+      ]
+    }
+  ]
+}

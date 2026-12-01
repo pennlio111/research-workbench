@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-theme="ink">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- `viewport-fit=cover` is what lets the app paint under the rounded
+         corners and the home indicator; every edge that matters then pads
+         itself back off them with `env(safe-area-inset-*)`.
+
+         No `maximum-scale` and no `user-scalable=no`. Pinching a figure out of
+         a two-column PDF is the single most useful thing a tablet does with a
+         paper, and locking the viewport to stop iOS auto-zooming a small input
+         would take that away to fix a problem better fixed in CSS — which is
+         where it is fixed: form controls are 16px on a coarse pointer. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <!-- Kept in step with the theme the reader actually chose, which is not
+         necessarily the one the system is in — see `applyTheme` in `store.ts`.
+         The value here is only what is true before the first paint. -->
+    <meta id="theme-color" name="theme-color" content="#0e131b" />
+    <meta name="description" content="Papers, marks, lineage and trajectory." />
+
+    <!-- Added to the Home Screen, it opens without Safari's chrome.
+         `default` rather than `black-translucent`: translucent gives an
+         immersive full-bleed top, and a permanently white clock with it. This
+         app has a light theme, and a white clock on paper-white is a clock you
+         cannot read. `default` lets iOS colour the bar from `theme-color`
+         instead, so it follows the theme in both directions. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Workbench" />
+    <!-- Safari turns bare numbers in the UI into telephone links, which puts
+         blue underlines through page counts and years. -->
+    <meta name="format-detection" content="telephone=no" />
+
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+
+    <title>Research Workbench</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

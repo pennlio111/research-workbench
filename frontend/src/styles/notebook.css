@@ -1,0 +1,397 @@
+/*  The notebook
+ *  ==========================================================================
+ *
+ *  One rule shapes everything here: your words get the space, and the
+ *  machinery around them gets as little as it can manage on.
+ *
+ *  The rest of this app is dense on purpose — a library is a table, a map is a
+ *  map, and both are for scanning. This is the one surface that is *read*, a
+ *  paragraph at a time, and usually read slowly because it was written slowly.
+ *  So the type is the reading serif rather than the interface sans, the
+ *  measure is capped where prose stops being comfortable, and the chrome is
+ *  quieter than it is anywhere else in the app.
+ */
+
+/* --- the bar ------------------------------------------------------------- */
+
+.nb-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-bottom: var(--line);
+  flex-shrink: 0;
+}
+
+/* --- the pile ------------------------------------------------------------ */
+/* The move, as a mark rather than a word. Colour carries the meaning, which is
+   the app's rule everywhere: hue means something. */
+.nb-glyph {
+  flex: 0 0 auto;
+  width: 21px;
+  height: 21px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  line-height: 1;
+  background: var(--ink-750);
+  color: var(--paper-faint);
+}
+.nb-glyph.insight { color: var(--hl-cyan); }
+.nb-glyph.question { color: var(--pen-yellow-line, var(--warn)); }
+.nb-glyph.metaphor { color: var(--hl-violet, var(--accent)); }
+.nb-glyph.synthesis { color: var(--hl-green, var(--ok)); }
+.nb-glyph.objection { color: var(--hl-red); }
+/* Your own reading of how well you have it. Deliberately quiet: it is a note
+   to yourself, not a grade. */.tie {
+  font-size: var(--fs-tiny);
+  color: var(--paper-faint);
+}
+.tie b {
+  color: var(--paper-dim);
+  font-weight: 500;
+}
+.tie.outside b {
+  /* Prior knowledge reads differently from a citation, and should look it. */
+  color: var(--hl-cyan);
+}
+/* --- anchors ------------------------------------------------------------- */
+.anchor-line {
+  position: relative;
+  width: 100%;
+  padding: 7px 9px 7px 10px;
+  border-left: 2px solid var(--ink-600);
+  background: var(--ink-900);
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+}.anchor-kind {
+  font-family: var(--font-ui);
+  font-size: var(--fs-tiny);
+  color: var(--paper-ghost);
+  font-weight: 600;
+}
+.anchor-kind.outside {
+  color: var(--hl-cyan);
+}
+.anchor-line .rel {
+  font-size: var(--fs-tiny);
+  font-style: italic;
+  color: var(--paper-faint);
+}
+.anchor-name {
+  font-family: var(--font-text);
+  color: var(--paper);
+  font-weight: 500;
+}
+
+/* The line that does the work. Given the reading serif and real leading
+   because it is a sentence you wrote, not a field value. */
+.anchor-why {
+  margin: 5px 0 0;
+  font-family: var(--font-text);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--paper-dim);
+}
+
+.anchor-x {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  border: 0;
+  background: none;
+  color: var(--paper-ghost);
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px;
+}
+
+/* --- the picker ---------------------------------------------------------- */
+/* --- the composer -------------------------------------------------------- */
+
+.modal.compose {
+  width: min(780px, 96vw);
+}
+/* The head carries a segmented control and a close button, not a title, so it
+   has to be a row. Scoped rather than fixed on `.modal-head` itself, which
+   every other dialog in the app is relying on to lay out a single heading. */
+.modal.compose .modal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.compose-body {
+  display: flex;
+  flex-direction: column;
+}
+/* The prompt in the placeholder is doing real work — it is the difference
+   between "notes" and a specific question you can answer — so the field it
+   sits in is set in the reading serif and given room to be read. */
+.compose-main {
+  font-family: var(--font-text);
+  font-size: 15px;
+  line-height: 1.65;
+}
+/* --- the canvas ---------------------------------------------------------- */
+
+.compose-sketch {
+  margin-top: 10px;
+}
+
+.pen-dot {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.pen-dot.on {
+  border-color: var(--paper);
+}
+
+/* The shapes themselves, drawn in SVG so a diamond has a real outline and an
+   ellipse is an ellipse. A `clip-path` on a div would eat the border. */
+
+/* A 1.6px line is not a click target. */
+
+/* The one thing on the canvas that IS text you are editing. */
+.nb-blank {
+  max-width: 520px;
+}
+.nb-blank p {
+  text-align: left;
+}
+
+/* --- backlinks, wherever they are shown ---------------------------------- */
+
+.backlinks {
+  margin-top: 4px;
+}
+.backlink-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 8px;
+}
+.backlink {
+  display: block;
+  padding: 8px 10px;
+  border-left: 2px solid var(--ink-600);
+  background: var(--ink-900);
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+  text-decoration: none;
+}
+.backlink-rel {
+  display: block;
+  font-size: var(--fs-tiny);
+  font-style: italic;
+  color: var(--paper-faint);
+}
+.backlink-title {
+  display: block;
+  font-family: var(--font-text);
+  color: var(--paper);
+  margin-top: 1px;
+}
+.backlink-why {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-text);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--paper-dim);
+}
+
+/* --- the claim, spelled out ---------------------------------------------- */
+
+/* Shown before anything is chosen and updated as it is. Half the relation
+   verbs only mean something in one direction, and the finished sentence is
+   what catches a wrong one. *//* `unset`, not `empty`: `.empty` is the app's empty-state block — 44px of
+   padding and `margin: 0 auto` — and wearing it as a modifier here inflated a
+   one-character placeholder into a 107px-tall box. A modifier that is also a
+   component elsewhere is not a modifier. */
+/* --- the anchor line, as a sentence -------------------------------------- */
+
+.anchor-claim {
+  margin: 0;
+  font-family: var(--font-text);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--paper-dim);
+  padding-right: 18px;
+}
+/* The subject when the claim has none of its own — deliberately quiet, since
+   it names the thing you are already looking at. */
+.anchor-subject {
+  color: var(--paper-faint);
+}
+.anchor-end {
+  text-decoration: none;
+  color: inherit;
+}
+/* The category, after the name it describes rather than in front of it. In
+   front, it reads as the subject — which is the bug this whole section fixes. */
+.anchor-kind {
+  margin-left: 5px;
+}
+/* Cyan is "not in the library", consistently: the border here, the tie in the
+   closed card, the anchored box on the canvas. It carries what the `outside`
+   tag would otherwise have to say in words, twice, on a short line. */
+.anchor-name.outside {
+  color: var(--hl-cyan);
+}
+.anchor-line.outside {
+  border-left-color: var(--hl-cyan);
+}
+
+.collide-label {
+  font-family: var(--font-ui);
+  font-size: var(--fs-tiny);
+  color: var(--hl-cyan);
+  font-weight: 600;
+}
+
+/* --- the second analogy -------------------------------------------------- */
+/* --- open questions ------------------------------------------------------ */
+
+.questions {
+  margin: 0 20px 14px;
+  max-width: 78ch;
+  border: var(--line);
+  border-left: 2px solid var(--pen-yellow-line);
+  border-radius: 0 var(--r-lg) var(--r-lg) 0;
+  background: var(--ink-850);
+  overflow: hidden;
+}
+.questions.compact {
+  margin: 0;
+  max-width: none;
+  border: 0;
+  background: none;
+}
+.questions-head {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  flex-wrap: wrap;
+  padding: 10px 13px;
+  border-bottom: var(--line);
+}
+.questions.compact .questions-head {
+  display: none;
+}
+.question-list {
+  display: flex;
+  flex-direction: column;
+}
+.question {
+  padding: 11px 13px;
+}
+.question + .question {
+  border-top: var(--line);
+}
+.questions.compact .question {
+  padding: 9px 0;
+}
+.question-title {
+  margin: 0;
+  font-family: var(--font-text);
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--paper);
+}
+.question-body {
+  margin: 5px 0 0;
+  font-family: var(--font-text);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--paper-faint);
+}
+.question-acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.question-answer {
+  margin-top: 8px;
+}
+
+/* --- the palette --------------------------------------------------------- */
+
+/* Sits high rather than centred: the list grows downward, and a box that grows
+   from the middle of the screen moves what you were about to click. */
+.pal-back {
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+.palette {
+  width: min(620px, 94vw);
+  border: var(--line);
+  border-radius: var(--r-lg);
+  background: var(--ink-850);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+}
+.pal-input {
+  width: 100%;
+  border: 0;
+  border-bottom: var(--line);
+  background: none;
+  color: var(--paper);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  padding: 14px 16px;
+  outline: none;
+}
+.pal-list {
+  max-height: min(52vh, 460px);
+  overflow-y: auto;
+  padding: 5px;
+}
+.pal-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  color: var(--paper-dim);
+}
+.pal-row.on {
+  background: var(--ink-700);
+  color: var(--paper);
+}
+.pal-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-text);
+}
+.pal-row.action .pal-label {
+  font-family: var(--font-ui);
+}
+.pal-kind {
+  flex: 0 0 auto;
+  font-family: var(--font-ui);
+  font-size: var(--fs-tiny);
+  color: var(--paper-ghost);
+  font-weight: 600;
+}
+.pal-row.question .pal-kind {
+  color: var(--pen-yellow-line);
+}
+.pal-row.note .pal-kind {
+  color: var(--hl-cyan);
+}
+

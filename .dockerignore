@@ -1,0 +1,16 @@
+# Only code goes into the image — never a library, a key, or a build of this machine.
+.git
+.venv
+.claude
+build
+**/__pycache__
+**/*.pyc
+.pytest_cache
+frontend/node_modules
+frontend/dist
+frontend/tsconfig.tsbuildinfo
+backend/workbench.db*
+*.db
+*.pdf
+.env*
+.DS_Store

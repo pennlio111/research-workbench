@@ -1,0 +1,439 @@
+/* --- the trajectory, as a map you ask things of ---------------------------- */
+
+.tq {
+  border-bottom: var(--line-soft);
+  padding: 8px 12px 4px;
+}
+.tq-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.tq-gap {
+  width: 8px;
+}
+.step-path i,
+.step-next i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.tq-search {
+  width: 170px;
+}
+.tq-topic {
+  width: auto;
+  max-width: 170px;
+}
+.tq-found {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-small);
+  color: var(--paper-dim);
+}
+
+.ribbon {
+  overflow: hidden;
+}
+.ribbon svg {
+  display: block;
+}
+.ribbon-day {
+  font-family: var(--font-ui);
+  font-size: 10px;
+  fill: var(--paper-faint);
+  pointer-events: none;
+}
+.ribbon-note {
+  margin: 1px 0 3px;
+  font-size: 11px;
+  color: var(--paper-faint);
+}
+.ribbon-note i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--paper-dim);
+}
+.ribbon-note i.agent {
+  opacity: 0.65;
+}
+.ribbon-note i.machine {
+  opacity: 0.35;
+}
+.ribbon-here {
+  fill: var(--accent);
+}
+.ribbon-brush .selection {
+  fill: var(--accent);
+  fill-opacity: 0.16;
+  stroke: var(--accent);
+}
+
+.tmap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink-900);
+}
+.tmap-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.tmap-svg:active {
+  cursor: grabbing;
+}
+.tmap-svg text {
+  font-family: var(--font-ui);
+  fill: var(--paper);
+  pointer-events: none;
+  user-select: none;
+}
+.tmap-step {
+  cursor: pointer;
+  transition: opacity 160ms;
+}
+.tmap-link {
+  transition: opacity 160ms;
+}
+.tmap-svg .tmap-id {
+  font-family: var(--font-mono);
+  fill: var(--paper-faint);
+}
+.tmap-svg .tmap-verdict {
+  font-weight: 600;
+}
+.tmap-svg .tmap-title {
+  font-weight: 500;
+}
+.tmap-svg .tmap-result {
+  fill: var(--paper-dim);
+}
+.tmap-svg .tmap-count {
+  fill: var(--paper-dim);
+}
+.tmap-svg .tmap-name {
+  fill: var(--paper-dim);
+  stroke: var(--ink-900);
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.tmap-svg .tmap-name.here {
+  font-weight: 700;
+  fill: var(--accent);
+}
+.tmap-step:hover .tmap-card {
+  stroke: var(--paper);
+  stroke-opacity: 1;
+}
+@media (hover: hover) {
+  .tmap-fold:not(.folded) {
+    opacity: 0;
+    transition: opacity 120ms;
+  }
+  .tmap-step:hover .tmap-fold {
+    opacity: 1;
+  }
+}
+.tmap-fold text {
+  fill: var(--paper-dim);
+}
+.tmap-aside {
+  pointer-events: none;
+}
+@keyframes tmap-pulse {
+  50% {
+    fill-opacity: 0.35;
+    stroke-opacity: 0.45;
+  }
+}
+.tmap-step.running .tmap-dot {
+  animation: tmap-pulse 2s ease-in-out infinite;
+}
+.tmap-tip {
+  position: absolute;
+  z-index: 3;
+  width: 300px;
+  padding: 10px 12px;
+  border: var(--line-soft);
+  border-radius: var(--r-lg);
+  background: var(--ink-800);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 22%);
+  pointer-events: none;
+}
+.glance-head,
+.glance-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: var(--fs-tiny);
+  color: var(--paper-faint);
+}
+.glance-verdict {
+  font-weight: 600;
+}
+.glance-title {
+  margin: 4px 0 2px;
+  font-weight: 600;
+  color: var(--paper);
+}
+.glance-result {
+  margin-bottom: 6px;
+  font-size: var(--fs-small);
+  color: var(--paper-dim);
+}
+.tmap-mini {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 6px;
+  box-sizing: content-box;
+  border: var(--line-soft);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--ink-850) 88%, transparent);
+  cursor: pointer;
+  overflow: hidden;
+}
+.tmap-mini-view {
+  fill: var(--accent);
+  fill-opacity: 0.12;
+  stroke: var(--accent);
+}
+.tmap-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2;
+  max-width: min(260px, 60%);
+  border: var(--line-soft);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--ink-850) 92%, transparent);
+  font-size: var(--fs-tiny);
+  color: var(--paper-dim);
+}
+.tmap-legend-head {
+  width: 100%;
+  padding: 5px 10px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  color: var(--paper-dim);
+  cursor: pointer;
+}
+.tmap-legend ul {
+  margin: 0;
+  padding: 0 10px 8px;
+  list-style: none;
+}
+.tmap-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.3;
+  padding: 2px 0;
+}
+.tmap-legend svg {
+  flex: none;
+}
+.tmap-export {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  display: flex;
+  gap: 4px;
+}
+
+.step-path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: var(--fs-tiny);
+  color: var(--paper-faint);
+}
+.step-path button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 150px;
+  padding: 1px 6px;
+  border: var(--line-soft);
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  color: var(--paper-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.step-found {
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-left: 3px solid var(--ink-500);
+}
+.step-metric {
+  margin: 4px 0;
+  color: var(--paper-dim);
+}
+.step-metric b {
+  font-size: var(--fs-lg);
+  color: var(--paper);
+}
+.step-next {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: left;
+  color: var(--paper);
+  cursor: pointer;
+}
+.step-next em {
+  color: var(--paper-dim);
+}
+.step-panel details > summary {
+  cursor: pointer;
+}
+.step-commands {
+  margin: 8px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--paper-dim);
+}
+.record-head {
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tmap-step,
+  .tmap-link {
+    transition: none;
+  }
+  .tmap-step.running .tmap-dot {
+    animation: none;
+  }
+}
+
+/* --- the log: what was done, and when -------------------------------------- */
+
+.rlog {
+  max-width: var(--page-max);
+  font-size: var(--fs-small);
+}
+.rlog h2 {
+  margin: 18px 0 4px;
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--paper);
+}
+.rlog section:first-child h2 {
+  margin-top: 0;
+}
+.rlog ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rlog li {
+  display: grid;
+  grid-template-columns: 92px 74px minmax(0, 1fr);
+  gap: 8px;
+  padding: 3px 0;
+  border-top: var(--line-soft);
+  line-height: 1.5;
+}
+.rlog time {
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  color: var(--paper-faint);
+  font-variant-numeric: tabular-nums;
+}
+.rlog time i {
+  margin-left: 5px;
+  font-style: normal;
+  opacity: 0.8;
+}
+.rlog-src {
+  font-size: var(--fs-tiny);
+  color: var(--paper-faint);
+}
+.rlog-src.step {
+  color: var(--accent);
+}
+.rlog-src.decision {
+  color: var(--insight);
+}
+.rlog-text {
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}
+.rlog-text > a {
+  margin-right: 6px;
+  color: var(--accent);
+}
+.rlog-detail {
+  color: var(--paper-dim);
+}
+.rlog-from {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-tiny);
+  color: var(--paper-faint);
+}
+button.rlog-from {
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+@media (max-width: 700px) {
+  .rlog li {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .rlog-src {
+    display: none;
+  }
+}
+.rlog li.gained {
+  background: color-mix(in srgb, var(--ok) 7%, transparent);
+  box-shadow: -3px 0 0 var(--ok);
+  padding-left: 6px;
+}
+.rlog mark {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--ok) 22%, transparent);
+  font-weight: 600;
+  color: var(--paper);
+}
+.rlog-gain {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 20%, transparent);
+  font-size: var(--fs-tiny);
+  color: var(--paper);
+}

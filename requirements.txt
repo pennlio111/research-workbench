@@ -1,0 +1,15 @@
+# Research Workbench backend
+# Install into a Python 3.12 venv:  make setup
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy>=2.0
+httpx>=0.27
+pymupdf>=1.24
+scikit-learn>=1.5
+numpy>=1.26
+python-multipart>=0.0.9
+pyzotero>=1.6
+pypinyin>=0.55          # pinyin search over Chinese titles, notes and concepts
+
+# tests:  make test
+pytest>=8.0
