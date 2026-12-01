@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Look before a push publishes anything.
+
+Git runs this before `git push` sends commits. Every file each new commit adds or
+changes, and every commit message, goes through scripts/privacy_check.py — your
+keys, home path, e-mail, private terms, and anything from your own library. A
+finding stops the push and says where; nothing is sent.
+
+Install with `make install-hooks`. Other repos can use it too: link their
+.git/hooks/pre-push at this file. To push past it once you have looked:
+`git push --no-verify`.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import privacy_check  # noqa: E402
+
+ZERO = "0" * 40
+
+
+def git(*args: str) -> str:
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+
+
+def commits_to_push(local: str, remote: str) -> list[str]:
+    if remote == ZERO:      # a new branch: whatever no remote has yet
+        return git("rev-list", local, "--not", "--remotes").split()
+    return git("rev-list", local, f"^{remote}").split()
+
+
+def main() -> int:
+    commits: list[str] = []
+    for line in sys.stdin:
+        parts = line.split()
+        if len(parts) == 4 and parts[1] != ZERO:
+            commits += [c for c in commits_to_push(parts[1], parts[3]) if c not in commits]
+    if not commits:
+        return 0
+    with tempfile.TemporaryDirectory() as tmp:
+        zpath = Path(tmp) / "push.zip"
+        n = 0
+        with zipfile.ZipFile(zpath, "w") as z:
+            for c in commits:
+                short = c[:8]
+                z.writestr(f"{short}/COMMIT_MESSAGE", git("log", "-1", "--format=%B", c))
+                changed = git("diff-tree", "--no-commit-id", "-r", "--root", "--name-only",
+                              "--diff-filter=ACMR", c).splitlines()
+                for path in changed:
+                    blob = subprocess.run(["git", "show", f"{c}:{path}"], capture_output=True).stdout
+                    z.writestr(f"{short}/{path}", blob)
+                    n += 1
+        print(f"pre-push: looking at {len(commits)} commit(s), {n} changed file(s) before they are published")
+        rc = privacy_check.main(str(zpath))
+    if rc:
+        print("  The push was stopped; nothing was sent. Fix it (amend or rewrite the commit), or, once you")
+        print("  have looked and it is fine to publish:  git push --no-verify")
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

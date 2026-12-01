@@ -1,4 +1,4 @@
-.PHONY: dist docker quickstart setup backend frontend dev build serve remote lan stop passcode icons app install-app clean check test install install-cli install-skill
+.PHONY: install-hooks dist docker quickstart setup backend frontend dev build serve remote lan stop passcode icons app install-app clean check test install install-cli install-skill
 
 PY      := .venv/bin/python
 UV      := uv
@@ -76,6 +76,11 @@ dist:
 ## docker: build the container image testers can run (see TESTERS.md)
 docker:
 	docker build -t research-workbench .
+
+## install-hooks: look before every push — no key, path, e-mail or library content of yours gets published
+install-hooks:
+	@ln -sf ../../scripts/hooks/pre-push .git/hooks/pre-push
+	@echo "  pre-push  .git/hooks/pre-push -> scripts/hooks/pre-push"
 
 ## install-cli: put `wb` on your PATH so any repo can talk to the workbench
 install-cli:

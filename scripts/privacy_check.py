@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
 """Refuse to ship a package that carries anything of yours.
 
-Run by `make dist` on the zip it just built, before it says the zip is ready.
-Two kinds of check:
+Run by `make dist` on the zip it just built, before it says the zip is ready,
+and by the pre-push hook (scripts/hooks/pre-push) on what a push would publish.
+Three kinds of check:
 
   files      nothing that is data rather than code — a database, a PDF, an
              env file, a key, a backup, Claude's local settings — whatever
              its name says about itself
   contents   no secret you actually hold (every key in your workbench config
              is looked for, verbatim), no path into your home directory, no
-             e-mail address of yours, nothing shaped like an API key
+             e-mail address of yours, nothing shaped like an API key, and
+             nothing from ~/.research-workbench/privacy_terms.txt (one term a
+             line: a real e-mail, a machine name, anything else of yours)
+  library    nothing from your own library: a paper title, an author, a
+             project name or an idea title from your workbench database —
+             except what ships in the tutorial (backend/demo/tutorial.json)
 
 It prints what it found and where, never the secret itself, and exits 1 on any
 finding. It only reads; nothing it is given is changed.
@@ -65,6 +71,75 @@ def secrets_you_hold() -> list[str]:
     return out
 
 
+def _home() -> Path:
+    return Path(os.environ.get("RESEARCH_WORKBENCH_HOME", Path.home() / ".research-workbench")).expanduser()
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"\s+", " ", s.lower()).strip()
+
+
+def private_terms() -> list[str]:
+    """Your own list of things never to publish, one a line (# for comments)."""
+    try:
+        lines = (_home() / "privacy_terms.txt").read_text("utf-8").splitlines()
+    except OSError:
+        return []
+    return [t.strip() for t in lines if t.strip() and not t.strip().startswith("#")]
+
+
+def your_library() -> dict[str, list[str]]:
+    """What your library holds, as the strings that would give it away. Read
+    only; empty when there is no database."""
+    db_path = _home() / "workbench.db"
+    if not db_path.exists():
+        return {}
+    import sqlite3
+    out: dict[str, list[str]] = {"paper title": [], "author": [], "project": [], "idea": []}
+    try:
+        db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+        for (t,) in db.execute("select title from papers"):
+            if t and len(t.split()) >= 4:
+                out["paper title"].append(_norm(t)[:60])
+        for (a,) in db.execute("select authors from papers"):
+            for n in re.findall(r'"([^"]{8,})"', a or ""):
+                if len(n.split()) >= 2:
+                    out["author"].append(_norm(n))
+        for name, key in db.execute("select name, key from projects"):
+            out["project"] += [_norm(x) for x in (name, key) if x and len(x) >= 6]
+        for (t,) in db.execute("select title from ideas"):
+            if t and len(t.split()) >= 5:
+                out["idea"].append(_norm(t)[:50])
+        db.close()
+    except sqlite3.Error:
+        return {}
+    return {k: sorted(set(v)) for k, v in out.items()}
+
+
+def library_problems(files: dict[str, str]) -> list[str]:
+    """Which of `files` (name -> text) carry something from your library."""
+    lib = your_library()
+    if not lib:
+        return []
+    shipped = " ".join(_norm(t) for n, t in files.items() if n.endswith("demo/tutorial.json"))
+    tut = Path("backend/demo/tutorial.json")
+    if tut.exists():
+        shipped += " " + _norm(tut.read_text("utf-8", "replace"))
+    found = []
+    for name, text in files.items():
+        if name.endswith("demo/tutorial.json") or name.endswith("package-lock.json"):
+            continue
+        t = _norm(text)
+        for kind, values in lib.items():
+            for v in values:
+                if v in shipped:
+                    continue
+                hit = re.search(r"\b" + re.escape(v) + r"\b", t) if kind in ("author", "project") else v in t
+                if hit:
+                    found.append(f"{name}: names a {kind} from your library ({v[:40]!r})")
+    return found
+
+
 def identity() -> dict[str, str]:
     """What would identify you: your home path, and your git e-mail."""
     found = {"your home directory path": str(Path.home())}
@@ -81,6 +156,8 @@ def main(path: str) -> int:
     problems: list[str] = []
     secrets = secrets_you_hold()
     ident = identity()
+    terms = private_terms()
+    texts: dict[str, str] = {}
     with zipfile.ZipFile(path) as z:
         for info in z.infolist():
             name = info.filename
@@ -95,6 +172,10 @@ def main(path: str) -> int:
             if b"\0" in data[:4096]:
                 continue  # an icon or other binary; nothing to read in it
             text = data.decode("utf-8", "replace")
+            texts[name] = text
+            for t in terms:
+                if t.lower() in text.lower():
+                    problems.append(f"{name}: contains a term from your privacy_terms.txt")
             for s in secrets:
                 if s in text:
                     problems.append(f"{name}: contains one of the keys in your workbench config")
@@ -104,13 +185,16 @@ def main(path: str) -> int:
             for what, rx in SHAPES.items():
                 if rx.search(text):
                     problems.append(f"{name}: contains something shaped like {what}")
+    problems += library_problems(texts)
     if problems:
         print("  Not shipping it — the package carries something of yours:\n")
         for p in problems:
             print(f"      {p}")
         print()
         return 1
-    print(f"  ✓ privacy check: {len(secrets)} key(s) of yours, your home path and e-mail looked for; none found")
+    lib = your_library()
+    print(f"  ✓ privacy check: {len(secrets)} key(s) of yours, your home path and e-mail, {len(terms)} private term(s)"
+          f" and {sum(len(v) for v in lib.values())} things from your library looked for; none found")
     return 0
 
 

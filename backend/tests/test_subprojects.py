@@ -52,7 +52,7 @@ def test_a_landed_sub_project_appears_nested(client, tmp_path):
     root = tmp_path / "repo"
     root.mkdir()
     par = _parent(client, root)
-    kid = _child(root / "glasses", par["key"])
+    kid = _child(root / "gripper", par["key"])
     p = _by_folder(client, kid)
     assert p is not None, "not adopted from the list call"
     assert p["parent"] == par["key"]
@@ -78,11 +78,11 @@ def test_two_levels_deep_is_found_three_is_not(client, tmp_path):
     root = tmp_path / "repo"
     root.mkdir()
     par = _parent(client, root)
-    assert _by_folder(client, _child(root / "apps" / "glasses", par["key"])) is not None
+    assert _by_folder(client, _child(root / "apps" / "gripper", par["key"])) is not None
     assert _by_folder(client, _child(root / "a" / "b" / "c", par["key"])) is None
 
 
-@pytest.mark.parametrize("where", [".claude/worktrees/w1/glasses", "node_modules/x", "outputs/run", "data/x"])
+@pytest.mark.parametrize("where", [".claude/worktrees/w1/gripper", "node_modules/x", "outputs/run", "data/x"])
 def test_hidden_and_bulk_folders_are_not_searched(client, tmp_path, where):
     root = tmp_path / "repo"
     root.mkdir()
@@ -134,7 +134,7 @@ def test_wb_finds_the_deepest_bound_folder(client, wb, tmp_path, monkeypatch):  
     root = tmp_path / "repo"
     root.mkdir()
     par = _parent(client, root)
-    kid = _child(root / "glasses", par["key"])
+    kid = _child(root / "gripper", par["key"])
     sub = _by_folder(client, kid)
     (kid / "tools").mkdir()
     monkeypatch.chdir(kid / "tools")
@@ -146,11 +146,11 @@ def test_wb_finds_the_deepest_bound_folder(client, wb, tmp_path, monkeypatch):  
 def test_wb_binds_a_sub_project_folder_not_the_git_root(wb, tmp_path, monkeypatch):  # noqa: F811
     import subprocess
     root = tmp_path / "repo"
-    (root / "glasses").mkdir(parents=True)
+    (root / "gripper").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", str(root)], check=True)
-    monkeypatch.chdir(root / "glasses")
+    monkeypatch.chdir(root / "gripper")
     assert Path(wb.bind_target()).resolve() == root.resolve()
-    assert Path(wb.bind_target(here=True)).resolve() == (root / "glasses").resolve()
-    card(root / "glasses", {"standard": "research-log/1", "name": "g", "trajectory": ".ai_trajectory.json",
+    assert Path(wb.bind_target(here=True)).resolve() == (root / "gripper").resolve()
+    card(root / "gripper", {"standard": "research-log/1", "name": "g", "trajectory": ".ai_trajectory.json",
                             "updated": "2026-11-24"})
-    assert Path(wb.bind_target()).resolve() == (root / "glasses").resolve()
+    assert Path(wb.bind_target()).resolve() == (root / "gripper").resolve()

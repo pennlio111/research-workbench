@@ -58,6 +58,11 @@ make dev            # two servers: API on :8420, Vite on http://localhost:5173
 make serve          # one server: builds the bundle, serves everything from :8420
 ```
 
+If you contribute, `make install-hooks` adds a pre-push check: every file a
+push would publish is searched for your keys, home path, e-mail, the terms in
+`~/.research-workbench/privacy_terms.txt`, and titles, authors, projects and
+ideas from your own library, and a finding stops the push.
+
 `make dev` is the one to use while changing the frontend — Vite reloads, the
 API restarts on edit. Everything else is what `make quickstart` runs for you.
 
