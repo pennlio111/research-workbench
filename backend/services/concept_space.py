@@ -28,7 +28,9 @@ import httpx
 
 from .. import settings
 
-DEFAULT = {"base_url": "http://127.0.0.1:11434", "model": "bge-m3"}
+# keep_alive: how long Ollama keeps the model in memory after the last call.
+# Five minutes, then it unloads; never pinned ("-1") by the workbench.
+DEFAULT = {"base_url": "http://127.0.0.1:11434", "model": "bge-m3", "keep_alive": "5m"}
 # Concepts closer than this (cosine distance, average link) share a group.
 # Tuned on short research phrases with bge-m3: 0.42 keeps "credit assignment"
 # with its variants and apart from "meta-learning".
@@ -38,7 +40,8 @@ CUT = 0.42
 def _cfg() -> dict[str, str]:
     c = settings.load_config().get("embedding") or {}
     return {"base_url": (c.get("base_url") or DEFAULT["base_url"]).rstrip("/").removesuffix("/v1"),
-            "model": c.get("model") or DEFAULT["model"]}
+            "model": c.get("model") or DEFAULT["model"],
+            "keep_alive": str(c.get("keep_alive") or DEFAULT["keep_alive"])}
 
 
 def _cache_path():
@@ -63,7 +66,7 @@ def embed(texts: list[str]) -> list[list[float]] | None:
     todo = [t for t in dict.fromkeys(texts) if key(t) not in cache]
     if todo:
         try:
-            r = httpx.post(f"{cfg['base_url']}/api/embed", json={"model": cfg["model"], "input": todo}, timeout=60)
+            r = httpx.post(f"{cfg['base_url']}/api/embed", json={"model": cfg["model"], "input": todo, "keep_alive": cfg["keep_alive"]}, timeout=60)
             r.raise_for_status()
             for t, v in zip(todo, r.json()["embeddings"]):
                 cache[key(t)] = v
