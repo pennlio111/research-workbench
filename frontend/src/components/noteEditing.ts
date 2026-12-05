@@ -194,8 +194,12 @@ export function measure(s: string): string {
 
 /** The other inline wrappers a mark can sit outside of or inside: `==**x**==`. */
 const INLINE = ['**', '~~', '_', '*', '`', '$']
-/** An opening mark: `==`, `=={green}`, or `=={concept}` — a ◆ concept of yours. */
-const OPEN = /==(?:\{(yellow|green|blue|pink|orange|concept)\})?$/
+/**
+ * An opening mark: `==`, `=={green}`, or `=={concept}` — a ◆ concept of yours.
+ * Spaces after a named pen are part of the opening: `=={pink}  text==` is
+ * still a pink mark, not a yellow one reading "{pink}  text".
+ */
+const OPEN = /==(?:\{(yellow|green|blue|pink|orange|concept)\}[ \t]*)?$/
 
 /**
  * The mark around [a, b), looking through any bold, italic or struck wrapper
@@ -242,12 +246,14 @@ export function markWith(el: HTMLTextAreaElement, pen: Marker | 'concept') {
     replace(el, m.open, m.close + 2, keep, selA, selA + Math.min(b, m.close) - Math.max(a, innerA))
     return
   }
-  // Trailing spaces stay outside: `==word ==` does not read as a mark.
+  // Spaces at either end stay outside: `==word ==` does not read as a mark.
   let bb = b
   while (bb > a && /\s/.test(v[bb - 1])) bb--
-  if (a === bb) return wrap(el, open, '==', pen === 'concept' ? 'concept' : 'marked')
-  const inner = v.slice(a, bb)
-  replace(el, a, bb, open + inner + '==', a + open.length, a + open.length + inner.length)
+  let aa = a
+  while (aa < bb && /\s/.test(v[aa])) aa++
+  if (aa === bb) return wrap(el, open, '==', pen === 'concept' ? 'concept' : 'marked')
+  const inner = v.slice(aa, bb)
+  replace(el, aa, bb, open + inner + '==', aa + open.length, aa + open.length + inner.length)
 }
 
 /** The concepts a note marks ◆ — `=={concept}credit assignment==`. */
@@ -259,8 +265,8 @@ export const conceptsIn = (text: string): string[] =>
 /* ==highlight== in the rendered markdown                                    */
 /* ------------------------------------------------------------------------ */
 
-const MARK_RE = /==(?:\{(yellow|green|blue|pink|orange|concept)\})?(?=\S)([^\n]*?\S)==/g
-const OPEN_RE = /==(?:\{(yellow|green|blue|pink|orange|concept)\})?(?=\S|$)/
+const MARK_RE = /==(?:\{(yellow|green|blue|pink|orange|concept)\}[ \t]*)?(?=\S)([^\n]*?\S)==/g
+const OPEN_RE = /==(?:\{(yellow|green|blue|pink|orange|concept)\}[ \t]*)?(?=\S|$)/
 
 type MdNode = { type: string; value?: string; children?: MdNode[]; data?: Record<string, unknown> }
 

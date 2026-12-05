@@ -10824,6 +10824,12 @@ html body .note-sheet .markdown code { font-family: var(--font-mono); font-size:
 html body .note-sheet .markdown pre { background: rgba(40, 50, 80, .06); border-radius: 6px; padding: 8px 12px; line-height: 1.5; }
 html body .note-sheet .markdown blockquote { border-left: 3px solid rgba(214, 84, 84, .45); color: #4a4f5b; padding-left: 12px; }
 html body .note-sheet .markdown mark { background: rgba(255, 214, 70, .55); color: inherit; }
+/* The other pens on paper: the yellow above outranks the plain .markdown pens. */
+html body .note-sheet .markdown mark.hl-green { background: rgba(110, 200, 120, .45); }
+html body .note-sheet .markdown mark.hl-blue { background: rgba(90, 180, 230, .38); }
+html body .note-sheet .markdown mark.hl-pink { background: rgba(236, 120, 175, .38); }
+html body .note-sheet .markdown mark.hl-orange { background: rgba(250, 160, 80, .45); }
+html body .note-sheet .markdown mark.hl-concept { background: rgba(150, 110, 220, .16); box-shadow: inset 0 -1.5px 0 rgba(130, 90, 210, .7); }
 html body .note-sheet .katex { color: #1d2230; font-size: 1.02em; }
 html body .note-sheet .chip-ref, html body .note-sheet a.chip-ref {
   background: rgba(91, 110, 240, .12); color: #3a3fae; border-color: rgba(91, 110, 240, .3);
