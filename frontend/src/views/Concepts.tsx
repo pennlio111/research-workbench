@@ -814,7 +814,7 @@ function CoreDetail({ c, project, ties, byKey, hueOf, onPick, onOpenPaper, onClo
             </a>
           ))}
           {takes.notes.map((n) => (
-            <a key={n.thought_id} className="core-take" href={`#/notebook?t=${n.thought_id}`} title="Your note — open it in the Notebook">
+            <a key={n.thought_id} className="core-take" href={`#/note/${n.thought_id}`} title="Your note — open it in the Notebook">
               <b>◇ {n.title}</b>
               {n.snippet && <span>{n.snippet}</span>}
             </a>

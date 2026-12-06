@@ -439,6 +439,32 @@
 .nt-pen.hl-pink { background: var(--hl-magenta); }
 .nt-pen.hl-orange { background: var(--hl-orange); }
 .nt-concept { color: var(--hl-violet); font-size: 13px; line-height: 1; }
+/* A mark's comment box on a note being read: the paper's comment box. */
+.note-bubble {
+  position: fixed;
+  z-index: 61;
+  width: 340px;
+  padding: 6px 8px 8px;
+  border-radius: 10px;
+  background: var(--ink-800);
+  border: var(--line-soft);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .4);
+}
+.note-bubble-pens { display: flex; gap: 2px; }
+.note-bubble-pens .nt-btn.on { box-shadow: inset 0 0 0 1.5px var(--accent); border-radius: 5px; }
+.note-pens-gap { width: 1px; margin: 3px 4px; background: var(--ink-600); }
+/* The pens over words chosen on a note being read. */
+.note-pens {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--ink-800);
+  border: var(--line-soft);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .35);
+}
 
 .notewin-body {
   flex: 1 1 auto;
@@ -510,6 +536,9 @@
     border-top: var(--line-soft);
   }
 }
+
+/* A picture in a note: never wider than the note. */
+.markdown img { max-width: 100%; height: auto; }
 
 /* ==marked== text in any rendered note: the reader's highlighter pens. */
 .markdown mark {
@@ -10783,8 +10812,8 @@ html.in-view :is(.reader-head, .note-read-bar, .view > .toolbar:first-child) {
 
 /* ── A note, on notebook paper, in a hand ──────────────────────────────────
    Cream paper with a red margin; a legible handwriting face (Shantell
-   Sans: clear digits and signs) set on the lines — every block a whole number
-   of lines, so the writing sits on the rules. Formulas keep KaTeX's own
+   Sans: clear digits and signs) set as ordinary prose — headings tight over
+   their own lines, paragraphs a short gap apart. Formulas keep KaTeX's own
    fonts; the drawing is drawn on the page in its own ink. */
 html body .note-sheet {
   --rule: 32px;
@@ -10796,7 +10825,8 @@ html body .note-sheet {
   color: #262b36;
   font-family: var(--font-hand);
   font-size: 18px;
-  line-height: var(--rule);
+  line-height: 1.7;
+  font-weight: 340;
   letter-spacing: 0;
   background-color: #fbf8f0;
   /* Plain paper with a margin, not ruled: a drawing or a heading is any
@@ -10806,24 +10836,36 @@ html body .note-sheet {
   box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 18px 44px -18px rgba(0, 0, 0, .75), 0 2px 6px rgba(0,0,0,.25);
 }
 html body .note-sheet .markdown { font-family: var(--font-hand); font-size: inherit; line-height: inherit; color: inherit; }
-html body .note-sheet .markdown > * { margin: 0 0 var(--rule); }
-html body .note-sheet .markdown :is(p, li, ul, ol) { line-height: var(--rule); }
+html body .note-sheet .markdown > * { margin: 0 0 .75em; }
+html body .note-sheet .markdown > :last-child { margin-bottom: 0; }
+html body .note-sheet .markdown :is(p, li, ul, ol) { line-height: 1.7; }
+html body .note-sheet .markdown li > p { margin: 0 0 .35em; }
+html body .note-sheet .markdown li + li { margin-top: .2em; }
 html body .note-sheet .markdown :is(ul, ol) ul, html body .note-sheet .markdown :is(ul, ol) ol { margin: 0; }
 html body .note-sheet .markdown li { margin: 0; }
 html body .note-sheet .markdown li::marker { color: #8a5a3c; }
 html body .note-sheet .markdown :is(h1, h2, h3, h4) {
-  font-family: var(--font-hand); color: #1d2230; letter-spacing: -0.01em; font-weight: 650;
-  margin: 0 0 var(--rule);
+  font-family: var(--font-hand); color: #1d2230; letter-spacing: -0.01em; font-weight: 560;
+  line-height: 1.3;
+  margin: 1.1em 0 .45em;
 }
-html body .note-sheet .markdown h1 { font-size: 30px; line-height: calc(var(--rule) * 2); margin-top: calc(var(--rule) * -0.5); }
-html body .note-sheet .markdown h2 { font-size: 24px; line-height: var(--rule); }
-html body .note-sheet .markdown h3 { font-size: 20px; line-height: var(--rule); }
-html body .note-sheet .markdown :is(strong, b) { color: #141823; }
+html body .note-sheet .markdown > :is(h1, h2, h3, h4):first-child { margin-top: 0; }
+html body .note-sheet .markdown h1 { font-size: 30px; line-height: 1.25; margin-bottom: .6em; }
+html body .note-sheet .markdown h2 { font-size: 24px; }
+html body .note-sheet .markdown h3 { font-size: 20px; }
+html body .note-sheet .markdown :is(strong, b) { color: #141823; font-weight: 580; }
 html body .note-sheet .markdown a { color: #3d4fc0; }
 html body .note-sheet .markdown code { font-family: var(--font-mono); font-size: .85em; background: rgba(40, 50, 80, .07); color: #2b3245; padding: 1px 5px; border-radius: 4px; }
 html body .note-sheet .markdown pre { background: rgba(40, 50, 80, .06); border-radius: 6px; padding: 8px 12px; line-height: 1.5; }
 html body .note-sheet .markdown blockquote { border-left: 3px solid rgba(214, 84, 84, .45); color: #4a4f5b; padding-left: 12px; }
+html body .note-sheet .markdown img { display: block; max-width: 100%; height: auto; margin: .3em auto; border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); }
 html body .note-sheet .markdown mark { background: rgba(255, 214, 70, .55); color: inherit; }
+/* A mark is clicked for its comment; one with a comment carries a small bubble. */
+html body .note-sheet .markdown mark[data-sp] { cursor: pointer; }
+html body .note-sheet .markdown mark.has-comment { box-shadow: inset 0 -1.5px 0 rgba(60, 70, 110, .45); }
+html body .note-sheet .markdown mark.has-comment::after {
+  content: '💬'; font-size: .62em; vertical-align: .55em; margin-left: 2px; opacity: .75; font-family: var(--font-ui);
+}
 /* The other pens on paper: the yellow above outranks the plain .markdown pens. */
 html body .note-sheet .markdown mark.hl-green { background: rgba(110, 200, 120, .45); }
 html body .note-sheet .markdown mark.hl-blue { background: rgba(90, 180, 230, .38); }

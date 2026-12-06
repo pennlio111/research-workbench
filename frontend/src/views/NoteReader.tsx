@@ -1,13 +1,15 @@
 import { exportNotePdf } from '../notePdf'
 import PdfPages from '../components/PdfPages'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { closeTab, openSplit } from '../desk'
 import { api } from '../api'
 import { withToast } from '../store'
+import { rehypeSourceAt } from '../components/noteEditing'
+import NoteMarks from '../components/notebook/NoteMarks'
 import { useNavLabel } from '../nav'
 import type { Thought } from '../types'
-import { Markdown, Spinner, hasDrawingMark } from '../components/ui'
+import { Markdown, Spinner, hasDrawingMark, useEscape } from '../components/ui'
 import Composer from '../components/notebook/Composer'
 import { AnchorLine } from '../components/notebook/ThoughtCard'
 import { NoteFiling, NoteScopeMark, NoteTags, isLocal } from '../components/noteParts'
@@ -32,7 +34,7 @@ export default function NoteReader() {
   const bare = params.has('bare')
   const navigate = useNavigate()
   const [t, setT] = useState<Thought | null | undefined>(undefined)
-  const [composing, setComposing] = useState<false | { draw: boolean }>(false)
+  const [composing, setComposing] = useState<false | { draw: boolean; at?: number }>(false)
 
   const load = useCallback(async () => {
     const r = await api.thought(id).catch(() => null)
@@ -42,6 +44,13 @@ export default function NoteReader() {
     void load()
   }, [load])
   useNavLabel(t?.title || (t === null ? 'Note not found' : ''))
+
+  const sheetRef = useRef<HTMLElement>(null)
+
+  // Esc while reading closes the note and goes back to where it was opened
+  // from (the pens and a comment box take their own Esc first). A window
+  // beside keeps its note.
+  useEscape(() => closeTab(`note:${id}`, navigate), !bare && !composing)
 
   // Another window beside this note: the paper or note as its own page.
   const holdBeside = (b: Beside) => openSplit(`/${b.kind}/${b.id}`, b.title)
@@ -114,10 +123,19 @@ export default function NoteReader() {
             </div>
           )}
           {!(t.file?.type === 'pdf' && !t.body.trim() && !hasDrawing(t.sketch) && !(t.anchors?.length)) && (
-          <article className="note-sheet" onDoubleClick={() => setComposing({ draw: false })}>
+          <article className="note-sheet" ref={sheetRef} onDoubleClick={(e) => {
+            // Opened where you double-clicked: the word picked, in the
+            // paragraph or list item it is in, else that paragraph's start.
+            const el = (e.target as HTMLElement).closest?.('[data-sp]') as HTMLElement | null
+            const sp = el ? Number(el.dataset.sp) : NaN
+            const word = window.getSelection()?.toString().trim() ?? ''
+            const i = word && !Number.isNaN(sp) ? t.body.indexOf(word, sp) : -1
+            window.getSelection()?.removeAllRanges()
+            setComposing({ draw: false, at: i >= 0 && i - sp < 4000 ? i : Number.isNaN(sp) ? undefined : sp })
+          }}>
             {/* The drawing stands where the note puts it (`![drawing](#drawing)`);
                 a note with no such line keeps it at the end, as before. */}
-            <Markdown drawing={hasDrawing(t.sketch) ? (
+            <Markdown rehype={[rehypeSourceAt]} drawing={hasDrawing(t.sketch) ? (
               <span className="note-sheet-drawing inline">
                 <DrawingView light value={t.sketch} onOpen={() => setComposing({ draw: true })} />
               </span>
@@ -150,9 +168,11 @@ export default function NoteReader() {
 
       </div>
 
+      {!composing && <NoteMarks note={t} sheet={sheetRef} onSaved={(n) => setT((cur) => (cur ? { ...cur, ...n } : n))} />}
+
       {composing && (
         <Composer
-          seed={{ body: t.body, tags: t.tags, kind: t.kind, edit: t.id, draw: composing.draw }}
+          seed={{ body: t.body, tags: t.tags, kind: t.kind, edit: t.id, draw: composing.draw, at: composing.at }}
           onClose={() => setComposing(false)}
           onSaved={() => {
             setComposing(false)

@@ -118,7 +118,7 @@ function Papers({ c, papers }: { c: MyConcept; papers: MyConcepts['papers'] }) {
   return (
     <div className="cb-papers">
       {(c.notes ?? []).map((n) => (
-        <Link key={`n${n.id}`} className="cb-paper noted" to={`/notebook?t=${n.id}`} title={`${n.title} — your note marks it ◆`}>
+        <Link key={`n${n.id}`} className="cb-paper noted" to={`/note/${n.id}`} title={`${n.title} — your note marks it ◆`}>
           ✎ {n.title.length > 42 ? `${n.title.slice(0, 40)}…` : n.title || 'a note'}
         </Link>
       ))}

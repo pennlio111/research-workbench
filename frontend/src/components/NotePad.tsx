@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Markdown } from './ui'
-import { MARKERS, block, continueList, indent, linePrefix, markWith, measure, replace, toggleCheck, wrap, type Marker } from './noteEditing'
+import { block, continueList, imagesIn, indent, linePrefix, measure, putImages, replace, toggleCheck, wrap } from './noteEditing'
+import { useStore } from '../store'
 
 /* Small prefs, read and written defensively: private mode throws. */
 const pref = (k: string) => {
@@ -47,7 +48,7 @@ export const keptDraft = (key: string) => pref(DRAFTS + key) ?? ''
  * Notes are markdown — that is how they are stored and how they are read back
  * everywhere else. Math is `$…$` and `$$…$$`; `==text==` is a highlighter
  * stroke. Lists, checklists and quotes carry on when Enter is pressed, Tab
- * indents, and ⌘B ⌘I ⌘K ⌘E ⇧⌘X ⇧⌘H format the selection.
+ * indents, and ⌘B ⌘I ⌘K ⌘E ⇧⌘X format the selection.
  */
 export function NotePad({
   draft,
@@ -149,12 +150,6 @@ export function NotePad({
     } else if (cmd && e.shiftKey && k === 'x') {
       done()
       wrap(el, '~~', '~~', 'struck')
-    } else if (cmd && e.shiftKey && k === 'h') {
-      done()
-      markWith(el, 'yellow')
-    } else if (cmd && e.shiftKey && k === 'k') {
-      done()
-      markWith(el, 'concept')
     } else if (cmd && k === 'l' && e.shiftKey) {
       done()
       toggleCheck(el)
@@ -174,6 +169,21 @@ export function NotePad({
     placeholder: 'Your own note. Markdown works — # heading, **bold**, ==marked==, - lists, - [ ] to-dos, > quotes, $\\hat\\beta$.',
     onChange: (e: { target: { value: string } }) => write(e.target.value),
     onKeyDown: onKey,
+    onPaste: (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+      const pics = imagesIn(e.clipboardData?.files)
+      if (!pics.length) return
+      e.preventDefault()
+      void putImages(e.currentTarget, pics, (m) => useStore.getState().toast(m, 'err'))
+    },
+    onDragOver: (e: React.DragEvent<HTMLTextAreaElement>) => {
+      if ([...e.dataTransfer.items].some((i) => i.type.startsWith('image/'))) e.preventDefault()
+    },
+    onDrop: (e: React.DragEvent<HTMLTextAreaElement>) => {
+      const pics = imagesIn(e.dataTransfer?.files)
+      if (!pics.length) return
+      e.preventDefault()
+      void putImages(e.currentTarget, pics, (m) => useStore.getState().toast(m, 'err'))
+    },
   }
 
   const foot = (
@@ -282,7 +292,6 @@ export function NoteTools({ sheet, here }: { sheet: React.RefObject<HTMLTextArea
       {label}
     </button>
   )
-  const pen = (m: Marker) => (el: HTMLTextAreaElement) => markWith(el, m)
   return (
     <div className="nt-bar" role="toolbar" aria-label="formatting">
       <div className="nt-group">
@@ -296,14 +305,6 @@ export function NoteTools({ sheet, here }: { sheet: React.RefObject<HTMLTextArea
         <B label={<s>S</s>} title="Strikethrough  ⇧⌘X" run={(el) => wrap(el, '~~', '~~', 'struck')} />
         <B label={<code>{'<>'}</code>} title="Inline code  ⌘E" run={(el) => wrap(el, '`', '`', 'code')} />
       </div>
-      <div className="nt-group nt-pens" title="Highlighter  ⇧⌘H">
-        {MARKERS.map((m) => (
-          <B key={m} label={<span className={`nt-pen hl-${m}`} />} title={`Highlight in ${m} — again to take it off`} run={pen(m)} />
-        ))}
-        <B label={<span className="nt-concept">◆</span>} cls="nt-concept-btn"
-          title="Concept  ⇧⌘K — the selected words name a concept of yours; it joins the concept bank, as a ◆ on a paper does"
-          run={(el) => markWith(el, 'concept')} />
-      </div>
       <div className="nt-group">
         <B label="•" title="Bulleted list" run={(el) => linePrefix(el, '- ')} />
         <B label="1." title="Numbered list" run={(el) => linePrefix(el, '', true)} />
@@ -314,6 +315,14 @@ export function NoteTools({ sheet, here }: { sheet: React.RefObject<HTMLTextArea
       </div>
       <div className="nt-group">
         <B label="🔗" title="Link  ⌘K" run={link} />
+        <B label="🖼" title="Image — or paste or drop one into the note" run={(el) => {
+          const pick = document.createElement('input')
+          pick.type = 'file'
+          pick.accept = 'image/png,image/jpeg,image/gif,image/webp'
+          pick.multiple = true
+          pick.onchange = () => void putImages(el, imagesIn(pick.files), (m) => useStore.getState().toast(m, 'err'))
+          pick.click()
+        }} />
         <B label="∑" title="Inline math  $…$" run={(el) => wrap(el, '$', '$', 'x')} />
         <B label="∫∫" title="Display math  $$…$$" run={(el) => block(el, '$$\n\n$$', 3)} />
         <B label="{ }" title="Code block" run={(el) => block(el, '```\n\n```', 4)} />
@@ -568,8 +577,7 @@ export function noteTitle(content: string): string {
 }
 
 /**
- * The editing keys every note box shares — ⌘B/⌘I/⌘E/⌘K, ⇧⌘X strike, ⇧⌘H
- * highlight, ⇧⌘K ◆ concept, ⇧⌘L tick, lists that continue on ⏎, Tab to indent — and ⌘⏎ to
+ * The editing keys every note box shares — ⌘B/⌘I/⌘E/⌘K, ⇧⌘X strike, ⇧⌘L tick, lists that continue on ⏎, Tab to indent — and ⌘⏎ to
  * save. Returns whether it handled the key.
  */
 export function noteKey(e: KeyboardEvent<HTMLTextAreaElement>, onSave: () => void): boolean {
@@ -584,8 +592,6 @@ export function noteKey(e: KeyboardEvent<HTMLTextAreaElement>, onSave: () => voi
   else if (cmd && !e.shiftKey && k === 'e') wrap(el, '`', '`', 'code')
   else if (cmd && !e.shiftKey && k === 'k') link(el)
   else if (cmd && e.shiftKey && k === 'x') wrap(el, '~~', '~~', 'struck')
-  else if (cmd && e.shiftKey && k === 'h') markWith(el, 'yellow')
-  else if (cmd && e.shiftKey && k === 'k') markWith(el, 'concept')
   else if (cmd && e.shiftKey && k === 'l') toggleCheck(el)
   else if (e.key === 'Enter' && !e.shiftKey && !cmd && !e.altKey) did = continueList(el)
   else if (e.key === 'Tab' && !cmd && !e.altKey) indent(el, e.shiftKey)

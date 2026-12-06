@@ -23,6 +23,7 @@ import type { AnchorRelation, Sketch, TargetKind, ThoughtKind } from '../../type
 import { type Picked } from './AnchorPicker'
 import { DrawingEditor, DrawingView, hasDrawing as hasSketch, withOutline, withoutOutline } from './Drawing'
 import { NoteTools, noteKey } from '../NotePad'
+import { imagesIn, putImages } from '../noteEditing'
 import { DRAWING_MARK, Markdown, hasDrawingMark, useEscape } from '../ui'
 import ConceptCites from '../ConceptCites'
 
@@ -56,6 +57,8 @@ export default function Composer({
     edit?: string
     /** Open with the drawing out. */
     draw?: boolean
+    /** Where in the text to put the cursor — where the note was double-clicked. */
+    at?: number
   }
 }) {
   useEscape(onClose)
@@ -107,8 +110,24 @@ export default function Composer({
   const first = useRef<HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
-    if (window.matchMedia?.('(hover: hover)').matches) first.current?.focus()
-  }, [])
+    const el = first.current
+    if (!el) return
+    const at = seed?.at
+    if (at === undefined || at < 0 || at > el.value.length) {
+      if (window.matchMedia?.('(hover: hover)').matches) el.focus()
+      return
+    }
+    // The cursor where you double-clicked, and that line in view — measured
+    // by the height the text above it takes up, a third of the way down.
+    el.focus({ preventScroll: true })
+    el.setSelectionRange(at, at)
+    const full = el.value
+    el.value = full.slice(0, at)
+    const above = el.scrollHeight
+    el.value = full
+    el.setSelectionRange(at, at)
+    el.scrollTop = Math.max(0, above - el.clientHeight / 3)
+  }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
 
   /** Editing: what the note is tied to already, so only new ties are added. */
@@ -243,6 +262,19 @@ export default function Composer({
             placeholder={'Write freely — Markdown works: # heading, **bold**, ==marked==, - lists, $formulas$.\n\nThe first line is the title. Type @ to link a paper or a note, or to cite a concept (@/k for concepts; a new name makes a new one).'}
             value={body}
             onChange={(e) => setBody(e.target.value)}
+            onPaste={(e) => {
+              const pics = imagesIn(e.clipboardData?.files)
+              if (!pics.length) return
+              e.preventDefault()
+              void putImages(e.currentTarget, pics, (m) => useStore.getState().toast(m, 'err'))
+            }}
+            onDragOver={(e) => { if ([...e.dataTransfer.items].some((i) => i.type.startsWith('image/'))) e.preventDefault() }}
+            onDrop={(e) => {
+              const pics = imagesIn(e.dataTransfer?.files)
+              if (!pics.length) return
+              e.preventDefault()
+              void putImages(e.currentTarget, pics, (m) => useStore.getState().toast(m, 'err'))
+            }}
             onKeyDown={(e) => {
               e.stopPropagation()
               noteKey(e, () => void save())

@@ -283,11 +283,38 @@ static void OpenLog(NSString *home) {
         [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:baseURL]];
         return;
     }
+    // Installed in Chrome as an app, the workbench is a window Chrome itself
+    // keeps track of: opening that app brings its window back — un-minimized,
+    // never a second one (the manifest asks for "focus-existing"). The
+    // AppleScript below cannot see an `--app` window, so it is only the fallback.
+    NSURL *installed = [self installedWebApp];
+    if (installed) {
+        NSWorkspaceOpenConfiguration *conf = [NSWorkspaceOpenConfiguration configuration];
+        conf.activates = YES;
+        [[NSWorkspace sharedWorkspace] openApplicationAtURL:installed configuration:conf completionHandler:nil];
+        NSLog(@"opened the workbench installed in Chrome");
+        return;
+    }
     if ([self raiseExistingWindow]) {
         NSLog(@"raised the window that was already open");
         return;
     }
     [self run:chrome args:@[[@"--app=" stringByAppendingString:baseURL]] env:nil wait:NO];
+}
+
+// The workbench installed as an app in Chrome (Chrome menu → Cast, save and
+// share → Install page as app), found by the name its manifest gives it. Its
+// id is no help: Chrome derives that in ways that are not ours to repeat.
+- (NSURL *)installedWebApp {
+    NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Applications/Chrome Apps.localized"];
+    for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:dir error:nil] ?: @[]) {
+        if (![name hasSuffix:@".app"]) continue;
+        NSString *app = [dir stringByAppendingPathComponent:name];
+        NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:
+            [app stringByAppendingPathComponent:@"Contents/Info.plist"]];
+        if ([info[@"CrAppModeShortcutName"] isEqual:@"Research Workbench"]) return [NSURL fileURLWithPath:app];
+    }
+    return nil;
 }
 
 // YES if Chrome had a window on the workbench and brought it to the front.

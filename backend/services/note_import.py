@@ -27,7 +27,8 @@ MAX_CHARS = 200_000
 TEXT = {".md", ".markdown", ".txt", ".text", ".rst", ".org", ".tex", ".csv", ".tsv", ".json",
         ".yaml", ".yml", ".log", ".adoc", ".textile"}
 DOCS = {".pdf", ".epub", ".docx", ".odt", ".html", ".htm"}
-ACCEPT = sorted(TEXT | DOCS)
+IMAGES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+ACCEPT = sorted(TEXT | DOCS | IMAGES)
 
 
 class ImportError_(ValueError):

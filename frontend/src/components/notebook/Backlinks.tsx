@@ -59,7 +59,7 @@ export default function Backlinks({
       ) : (
         <div className="backlink-list">
           {found.map((t) => (
-            <Link key={t.id} className="backlink" to={`/notebook?t=${t.id}`}>
+            <Link key={t.id} className="backlink" to={`/note/${t.id}`}>
               <span className="backlink-title">{t.title || 'untitled'}</span>
               {/*
                 Read from where you are standing. Found as the claim's object,

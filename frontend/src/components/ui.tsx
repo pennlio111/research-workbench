@@ -94,9 +94,11 @@ const DRAWING_OUTLINE = /\n*<!-- drawing\n[\s\S]*?\n-->\s*$/
 export const DRAWING_MARK = '![drawing](#drawing)'
 export const hasDrawingMark = (s: string) => /!\[drawing\]\(#drawing\)/.test(s)
 
-export function Markdown({ children, plugins, drawing }: {
+export function Markdown({ children, plugins, rehype, drawing }: {
   children: string
   plugins?: PluggableList
+  /** HTML-stage plugins, run after the formulas are drawn. */
+  rehype?: PluggableList
   /** What stands where the text says `![drawing](#drawing)`; nothing, without it. */
   drawing?: ReactNode
 }) {
@@ -104,12 +106,12 @@ export function Markdown({ children, plugins, drawing }: {
     ...DIAGRAMS,
     img({ src, alt }: { src?: string; alt?: string }) {
       if (src === '#drawing') return drawing ? <span className="md-drawing">{drawing}</span> : null
-      return <img src={src} alt={alt ?? ''} />
+      return <img src={src} alt={alt ?? ''} loading="lazy" />
     },
   }), [drawing])
   return (
     <div className="markdown">
-      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, remarkMark, ...(plugins ?? [])]} rehypePlugins={[rehypeKatex]} components={components as never}>
+      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath, remarkMark, ...(plugins ?? [])]} rehypePlugins={[rehypeKatex, ...(rehype ?? [])]} components={components as never}>
         {(children ?? '').replace(DRAWING_OUTLINE, '')}
       </ReactMarkdown>
     </div>

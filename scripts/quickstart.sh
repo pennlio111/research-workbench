@@ -22,7 +22,13 @@ REPO="$(pwd -P)"
 # Tools that scripts/install.sh put inside this folder, and uv's usual home.
 # Said here as well as there because the Mac app starts this script directly,
 # from the Finder, with almost no PATH of its own.
-export PATH="$REPO/.tools/node/bin:$REPO/.tools/uv:$HOME/.local/bin:$PATH"
+export PATH="$REPO/.tools/node/bin:$REPO/.tools/uv:$HOME/.local/bin:$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+# A uv installed with conda or elsewhere is not on that PATH either: the
+# login shell knows where it is.
+if ! command -v uv >/dev/null 2>&1; then
+  UV_AT="$("${SHELL:-/bin/zsh}" -lic 'command -v uv' 2>/dev/null | tail -n 1)"
+  [ -x "$UV_AT" ] && export PATH="$(dirname "$UV_AT"):$PATH"
+fi
 
 PORT="${PORT:-8420}"
 DETACH=0
@@ -159,6 +165,8 @@ if [ ! -f "$STAMP" ] || [ "$REPO/requirements.txt" -nt "$STAMP" ]; then
   if [ "$PYBIN" = "uv" ]; then
     uv pip install --python "$PY" -r requirements.txt
   else
+    # A venv uv made has no pip of its own; the stdlib can give it one.
+    "$PY" -m pip --version >/dev/null 2>&1 || "$PY" -m ensurepip --upgrade
     "$PY" -m pip install --quiet --upgrade pip
     "$PY" -m pip install -r requirements.txt
   fi

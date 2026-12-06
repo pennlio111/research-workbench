@@ -350,8 +350,9 @@ if DIST.exists():
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
-        candidate = DIST / full_path
-        if full_path and candidate.is_file():
+        # Only files inside the build: `..` in the path never reaches past it.
+        candidate = (DIST / full_path).resolve()
+        if full_path and candidate.is_relative_to(DIST.resolve()) and candidate.is_file():
             headers = None if candidate.name == "index.html" else {"Cache-Control": "public, max-age=300"}
             return FileResponse(candidate, headers=headers or _NO_STORE)
         return FileResponse(DIST / "index.html", headers=_NO_STORE)

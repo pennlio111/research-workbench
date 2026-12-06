@@ -25,7 +25,7 @@ import { NoteScopeMark, isLocal } from './noteParts'
  * on All notes) and is a project note.
  */
 /** What "Import a file" offers in the picker (services/note_import.ACCEPT). */
-const IMPORTABLE = '.md,.markdown,.txt,.text,.rst,.org,.tex,.csv,.tsv,.json,.yaml,.yml,.log,.adoc,.textile,.pdf,.epub,.docx,.odt,.html,.htm,text/*'
+const IMPORTABLE = '.md,.markdown,.txt,.text,.rst,.org,.tex,.csv,.tsv,.json,.yaml,.yml,.log,.adoc,.textile,.pdf,.epub,.docx,.odt,.html,.htm,.png,.jpg,.jpeg,.gif,.webp,text/*'
 
 export default function NewNoteMenu({ projectId, notes, onChanged }: {
   /** The project whose notes page this is; "" on All notes. */
@@ -76,7 +76,7 @@ export default function NewNoteMenu({ projectId, notes, onChanged }: {
             <span className="tick">✎</span><span className="ellipsis">Write one</span>
           </button>
           <button className="picker-row" role="menuitem" onClick={() => { hide(); file.current?.click() }}>
-            <span className="tick">⤓</span><span className="ellipsis" title="Markdown or text as it is; PDF, Word, EPUB, OpenDocument and HTML read for their text">Import a file…</span>
+            <span className="tick">⤓</span><span className="ellipsis" title="Markdown or text as it is; PDF, Word, EPUB, OpenDocument and HTML read for their text; a picture (PNG, JPEG, GIF, WebP) as a note that shows it">Import a file…</span>
           </button>
           <button className="picker-row" role="menuitem" onClick={() => { hide(); setPicking('paper') }}
             title="A project note started from a paper: the paper linked, your take, its advance and the app's brief, to edit">

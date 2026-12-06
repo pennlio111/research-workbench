@@ -40,7 +40,7 @@ export function AnchorLine({
       </>
     )
     if (kind === 'paper' && id) return <Link className="anchor-end" to={`/paper/${id}`}>{name}</Link>
-    if (kind === 'thought' && id) return <Link className="anchor-end" to={`/notebook?t=${id}`}>{name}</Link>
+    if (kind === 'thought' && id) return <Link className="anchor-end" to={`/note/${id}`}>{name}</Link>
     return <span className="anchor-end">{name}</span>
   }
 

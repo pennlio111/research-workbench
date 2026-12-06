@@ -112,12 +112,29 @@ const publish = () => {
   listeners.forEach((l) => l())
 }
 
+/**
+ * A page to go back to, without the one-shot asks in its address: the
+ * Notebook's `?t=<note>` opens that note, and `?write=1` the composer, so
+ * going back to either would open the note just closed (or a blank note) again.
+ */
+function backTo(path: string): string {
+  const q = path.indexOf('?')
+  if (q < 0) return path
+  const params = new URLSearchParams(path.slice(q + 1))
+  for (const k of ['t', 'write', 'under']) params.delete(k)
+  const rest = params.toString()
+  return path.slice(0, q) + (rest ? `?${rest}` : '')
+}
+
 /** The page being shown: open its tab if there is none, move the tab to this
  *  page, keep its name current, and mark it visited. */
 export function visit(path: string, title: string, sub = '') {
+  // `/notebook?t=<note>` only passes you on to the note: not a page you were
+  // on, so it is neither a tab's place nor where the note came from.
+  if (/^\/(?:p\/[^/?#]+\/)?notebook\?(?:.*&)?t=/.test(path)) return
   title = plainTitle(title)
   const { key, kind } = tabFor(path)
-  const opener = mainPath && tabFor(mainPath).key !== key ? mainPath : ''
+  const opener = mainPath && tabFor(mainPath).key !== key ? backTo(mainPath) : ''
   mainKey = key
   mainPath = path
   const proj = /^\/p\/([^/?#]+)/.exec(path)
@@ -126,7 +143,7 @@ export function visit(path: string, title: string, sub = '') {
     write(LAST_PROJECT, lastProject)
   }
   const had = tabs.find((t) => t.key === key)
-  const next: Tab = { key, kind, path, title: title || had?.title || (kind === 'home' ? 'Home' : kind === 'paper' ? 'Paper' : kind === 'note' ? 'Note' : 'Project'), sub,
+  const next: Tab = { key, kind, path: backTo(path), title: title || had?.title || (kind === 'home' ? 'Home' : kind === 'paper' ? 'Paper' : kind === 'note' ? 'Note' : 'Project'), sub,
     ...(had?.pinned ? { pinned: true } : {}),
     // Set when the tab opens, and kept while you move about inside it.
     ...((had ? had.from : (kind === 'paper' || kind === 'note') && opener) ? { from: had ? had.from : opener } : {}) }
@@ -414,6 +431,12 @@ export function windowsOf(key: string): number[] {
   return [...(mainKey === key ? [0] : []), ...(split?.panes ?? []).filter((p) => tabFor(p.path).key === key).map((p) => p.id)]
 }
 
+/** A paper or note to go back to is still open; a page of the app always is. */
+function cameFromOpen(from: string): boolean {
+  const { key, kind } = tabFor(from)
+  return !(kind === 'paper' || kind === 'note') || tabs.some((t) => t.key === key)
+}
+
 /**
  * Close a tab, as a browser does with split views:
  *
@@ -426,19 +449,20 @@ export function windowsOf(key: string): number[] {
 export function closeTab(key: string, navigate: (to: string) => void) {
   for (const id of windowsOf(key).filter((w) => w !== 0)) closePane(id)
   const inMain = mainKey === key
-  const from = tabs.find((t) => t.key === key)?.from
+  const had = tabs.find((t) => t.key === key)?.from
+  const from = had ? backTo(had) : undefined
   const next = close(key)
   if (!inMain) return
   const up = split?.panes[0]
   if (up) {
     closePane(up.id)
     navigate(up.path)
-  } else if (from && tabFor(from).key !== key) {
+  } else if (from && tabFor(from).key !== key && cameFromOpen(from)) {
     // A paper or note goes back to the page it was opened from.
     navigate(from)
   } else {
     // The last tab closed: back to the project you were in, else Home.
-    navigate(next ? next.path : lastProject ? `/p/${lastProject}` : '/')
+    navigate(next ? backTo(next.path) : lastProject ? `/p/${lastProject}` : '/')
   }
 }
 
@@ -456,7 +480,7 @@ export function showTab(t: Tab, navigate: (to: string) => void): boolean {
     setActiveView(split ? on[0] : null)
     return true
   }
-  return intoActive(t.path, t.title, navigate)
+  return intoActive(backTo(t.path), t.title, navigate)
 }
 
 /** Point at a window: it flashes, so you can find it among the others. */

@@ -9,6 +9,7 @@ learning. Models are one click away in the reader, in Ask, and in Studio.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
@@ -220,6 +221,61 @@ def notes_by_paper(db: Session = Depends(get_db)) -> dict[str, Any]:
     return out
 
 
+# --- images in notes ---------------------------------------------------------
+# Pasted, dropped or picked into a note, or a picture imported as a note. Kept
+# by their content (the same picture twice is one file), so a note being
+# written — with no id yet — can hold one, and two notes can share it. Only
+# raster formats, known by their first bytes: an SVG served from here could
+# run script in the app's own origin.
+IMAGE_KINDS = {
+    b"\x89PNG\r\n\x1a\n": ("png", "image/png"),
+    b"\xff\xd8\xff": ("jpg", "image/jpeg"),
+    b"GIF87a": ("gif", "image/gif"),
+    b"GIF89a": ("gif", "image/gif"),
+}
+IMAGE_MAX = 20_000_000
+
+
+def _image_kind(data: bytes) -> tuple[str, str] | None:
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return ("webp", "image/webp")
+    return next((k for sig, k in IMAGE_KINDS.items() if data.startswith(sig)), None)
+
+
+def _keep_image(data: bytes) -> str:
+    """Store a picture; its URL. Refuses anything not a PNG, JPEG, GIF or WebP."""
+    import hashlib
+
+    if len(data) > IMAGE_MAX:
+        raise HTTPException(413, "that image is too large (20 MB at most)")
+    kind = _image_kind(data)
+    if kind is None:
+        raise HTTPException(400, "not an image this can keep — PNG, JPEG, GIF or WebP")
+    name = f"{hashlib.sha256(data).hexdigest()[:24]}.{kind[0]}"
+    folder = settings.files_dir() / "note-images"
+    folder.mkdir(parents=True, exist_ok=True)
+    if not (folder / name).is_file():
+        (folder / name).write_bytes(data)
+    return f"/api/notebook/images/{name}"
+
+
+@router.post("/images", status_code=201)
+async def upload_image(file: UploadFile = File(...)) -> dict[str, Any]:
+    return {"url": _keep_image(await file.read())}
+
+
+@router.get("/images/{name}")
+def note_image(name: str):
+    from fastapi.responses import FileResponse
+
+    m = re.fullmatch(r"([0-9a-f]{24})\.(png|jpg|gif|webp)", name)
+    path = settings.files_dir() / "note-images" / name if m else None
+    if not path or not path.is_file():
+        raise HTTPException(404, "no such image")
+    media = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}[m.group(2)]
+    return FileResponse(path, media_type=media, headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
 @router.post("/import", status_code=201)
 async def import_note(file: UploadFile = File(...), project_id: str = Form(""),
                       db: Session = Depends(get_db)) -> dict[str, Any]:
@@ -231,6 +287,15 @@ async def import_note(file: UploadFile = File(...), project_id: str = Form(""),
     if len(data) > 40_000_000:
         raise HTTPException(413, "that file is too large to import as a note")
     name = file.filename or "note"
+    if _image_kind(data) is not None:
+        # A picture is a note that shows it, titled by its file name.
+        stem = re.sub(r"[-_]+", " ", name.rsplit(".", 1)[0]).strip() or "Image"
+        t = Thought(title=stem[:200], body=f"# {stem}\n\n![{stem}]({_keep_image(data)})\n", kind="insight",
+                    project_id=project_id)
+        db.add(t)
+        db.commit()
+        db.refresh(t)
+        return _with_papers(db, [t])[0]
     if name.lower().endswith(".pdf"):
         # A PDF's layout is its content — formulas, figures, pages drawn as
         # shapes with no text at all. It is kept as it is and shown as itself;

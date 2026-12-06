@@ -56,3 +56,30 @@ def test_pdf(client):
 def test_refused(client):
     assert _post(client, "a.exe", b"\x00\x01").status_code == 400
     assert _post(client, "empty.txt", b"   ").status_code == 400
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32  # an invented picture: only its first bytes matter here
+
+
+def test_image_upload_and_serve(client):
+    r = client.post("/api/notebook/images", files={"file": ("shot.png", PNG)})
+    assert r.status_code == 201, r.text
+    url = r.json()["url"]
+    assert url.startswith("/api/notebook/images/") and url.endswith(".png")
+    got = client.get(url)
+    assert got.status_code == 200 and got.content == PNG and got.headers["content-type"] == "image/png"
+    # The same picture again is the same file.
+    assert client.post("/api/notebook/images", files={"file": ("again.png", PNG)}).json()["url"] == url
+
+
+def test_image_refuses_other_files(client):
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg"><script>x()</script></svg>'
+    assert client.post("/api/notebook/images", files={"file": ("x.svg", svg)}).status_code == 400
+    assert client.get("/api/notebook/images/notanimage.png").status_code == 404
+
+
+def test_image_imported_as_a_note(client):
+    r = _post(client, "whiteboard_sketch.png", PNG)
+    assert r.status_code == 201, r.text
+    assert r.json()["title"] == "whiteboard sketch"
+    assert "![whiteboard sketch](/api/notebook/images/" in r.json()["body"]
