@@ -12,7 +12,7 @@ import type { Thought } from '../types'
 import { Markdown, Spinner, hasDrawingMark, useEscape } from '../components/ui'
 import Composer from '../components/notebook/Composer'
 import { AnchorLine } from '../components/notebook/ThoughtCard'
-import { NoteFiling, NoteScopeMark, NoteTags, isLocal } from '../components/noteParts'
+import { NoteFiling, NoteKindSwitch, NoteScopeMark, NoteTags, isLocal } from '../components/noteParts'
 import { DrawingView, hasDrawing, withoutOutline } from '../components/notebook/Drawing'
 
 /**
@@ -88,7 +88,8 @@ export default function NoteReader() {
       {(
         <div className="note-read-bar">
           {!bare && <Link className="btn ghost tiny" to="/notebook" title="All your notes">← Notebook</Link>}
-          <NoteScopeMark local={isLocal(t)} withWord />
+          {bare ? <NoteScopeMark local={isLocal(t)} withWord />
+            : <NoteKindSwitch note={t} withWord onChanged={(n) => setT({ ...t, ...n })} />}
           <span className="note-read-meta">{t.kind} · {date}</span>
           {!bare && <NoteFiling note={t} onChanged={(n) => setT({ ...t, ...n })} />}
           {bare ? t.tags.map((g) => <span key={g} className="chip dim tiny">{g}</span>)

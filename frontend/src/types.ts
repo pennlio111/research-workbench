@@ -1976,8 +1976,15 @@ export interface Thought {
    *  one (global). Sent by the list endpoints. */
   paper_ids?: string[]
   papers?: { id: string; title: string }[]
-  /** "global": a project note even though it names one paper. */
+  /** "global": a project note even though it names one paper; "paper": a
+   *  paper note (on `home_paper`) even though it names others; "": its papers
+   *  decide. */
   scope?: string
+  /** With scope "paper": the paper whose own note it is. */
+  home_paper?: string
+  /** The paper whose own note it is, as the server works it out; "" for a
+   *  project note. Sent by the list endpoints. */
+  home_paper_id?: string
   /** The file it was imported from, kept as it is (a PDF). */
   file?: { name?: string; type?: string; pages?: number; bytes?: number }
 }
@@ -2091,6 +2098,10 @@ export interface ThoughtDraft {
   confidence?: number
   sketch?: Sketch
   anchors?: AnchorDraft[]
+  /** "paper": a paper note (on `home_paper`, else its first paper) even if it
+   *  names other papers too; "global": a project note. */
+  scope?: '' | 'paper' | 'global'
+  home_paper?: string
 }
 
 /** One paper on a pre-capture reading list, as the index returned it. */

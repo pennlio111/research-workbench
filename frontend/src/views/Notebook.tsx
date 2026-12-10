@@ -32,12 +32,27 @@ import { Spinner } from '../components/ui'
 import { useStore } from '../store'
 import type { Thought } from '../types'
 import { FilterChip, Segmented } from '../components/controls'
+import NotesShelf from './NotesShelf'
 
-/** The tags a note is found by: your takes on papers first, then what the
- *  composer offers in one click. Other tags you use often follow. */
+type View = 'cards' | 'list'
+const VIEW_KEY = 'workbench.notebook.view'
+
+/** Cards or the list — the list is the one All notes has, for this project. */
+function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => void }) {
+  return (
+    <div className="seg" role="tablist" aria-label="Show notes as">
+      <button className={`seg-btn${view === 'cards' ? ' on' : ''}`} onClick={() => onChange('cards')} title="Notes as cards">▦ cards</button>
+      <button className={`seg-btn${view === 'list' ? ' on' : ''}`} onClick={() => onChange('list')}
+        title="Notes as a list, like All notes: filter by kind, sort, star, file, tag, and change a note's kind">☰ list</button>
+    </div>
+  )
+}
+
+/** The tags a note is found by: what the composer offers in one click.
+ *  Other tags you use often follow. (Your verdict on a paper is not a note:
+ *  it lives with the paper, in its Guide and the library.) */
 const TAGS: { key: string; label: string; hint: string }[] = [
   { key: '', label: 'everything', hint: '' },
-  { key: 'verdict', label: 'your takes', hint: 'your verdict on a paper: + good, = so-so, − not good, and its claims judged' },
   { key: 'insight', label: 'insight', hint: 'something clicked' },
   { key: 'limitation', label: 'limitation', hint: 'where a paper or an idea stops working' },
   { key: 'critique', label: 'critique', hint: 'what you do not believe' },
@@ -53,6 +68,10 @@ export default function Notebook() {
   const [q, setQ] = useState('')
   const [mine, setMine] = useState(false)
   const [writing, setWriting] = useState(false)
+  const [view, setViewState] = useState<View>(() => (localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards'))
+  /** Bumped when a note is written from the list, so the list reloads. */
+  const [saved, setSaved] = useState(0)
+  const setView = (v: View) => { localStorage.setItem(VIEW_KEY, v); setViewState(v) }
   const navigate = useNavigate()
   // A link to one note (?t=…) now opens it to read, in its own tab.
   const asked = params.get('t')
@@ -107,9 +126,31 @@ export default function Notebook() {
   const shown = useMemo(() => (tag ? all.filter((t) => (t.tags ?? []).includes(tag)) : all), [all, tag])
 
 
+  const composer = writing && (
+    <Composer
+      fileUnder={params.has('under') ? params.get('under') ?? '' : undefined}
+      onClose={() => setWriting(false)}
+      onSaved={() => {
+        setWriting(false)
+        setSaved((n) => n + 1)
+        void load()
+      }}
+    />
+  )
+
+  if (view === 'list') {
+    return (
+      <>
+        <NotesShelf key={saved} toggle={<ViewSwitch view={view} onChange={setView} />} />
+        {composer}
+      </>
+    )
+  }
+
   return (
     <div className="view">
       <div className="toolbar">
+        <ViewSwitch view={view} onChange={setView} />
         <button className="btn primary" onClick={() => setWriting(true)}>
           ＋ Write one
         </button>
@@ -151,16 +192,7 @@ export default function Notebook() {
         )}
       </div>
 
-      {writing && (
-        <Composer
-          fileUnder={params.has('under') ? params.get('under') ?? '' : undefined}
-          onClose={() => setWriting(false)}
-          onSaved={() => {
-            setWriting(false)
-            void load()
-          }}
-        />
-      )}
+      {composer}
 
     </div>
   )

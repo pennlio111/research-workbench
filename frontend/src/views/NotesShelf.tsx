@@ -5,7 +5,7 @@ import { plainTitle } from '../plainTitle'
 import { useStore, withToast } from '../store'
 import type { Thought } from '../types'
 import { ago } from '../components/time'
-import { NoteFiling, NoteScopeMark, NoteTags, SCOPE_HINT, isLocal } from '../components/noteParts'
+import { NoteFiling, NoteKindSwitch, NoteScopeMark, NoteTags, SCOPE_HINT, isLocal } from '../components/noteParts'
 import NewNoteMenu from '../components/NewNoteMenu'
 
 /**
@@ -14,7 +14,9 @@ import NewNoteMenu from '../components/NewNoteMenu'
  * filed under projects the way papers are.
  *
  * Two places: `global` is All notes, every note whatever it is filed under
- * (the notes' version of All papers); without it, Read › Notes in one project.
+ * (the notes' version of All papers); without it, one project's notes — Read ›
+ * Notes, and the list view of Think › Notebook (which passes its view switch
+ * in as `toggle`). Both list, filter and sort the same way.
  *
  * Two kinds, each with its own mark (see noteParts):
  *   ◎ project note — on no paper, or several;
@@ -51,7 +53,11 @@ function shortTitle(title: string): string {
 
 const KIND_WORD: Record<string, string> = { insight: 'note', question: 'question', summary: 'summary', method: 'method', todo: 'to do' }
 
-export default function NotesShelf({ global = false }: { global?: boolean }) {
+export default function NotesShelf({ global = false, toggle }: {
+  global?: boolean
+  /** Put in the toolbar: the Notebook's cards/list switch, when it shows this. */
+  toggle?: ReactNode
+}) {
   const projectId = useStore((s) => (global ? '' : s.projectId))
   const projects = useStore((s) => s.projects)
   const project = projects.find((p) => p.id === projectId)
@@ -153,13 +159,13 @@ export default function NotesShelf({ global = false }: { global?: boolean }) {
     void load()
   }
 
-  // The two kinds are filters only in All notes. In a project the list is
-  // short, and each row's ▤/◎ already says which kind it is.
+  // The same filters in a project as in All notes — but "unfiled", which
+  // no note in a project's list is.
   const SCOPES: { key: Scope; label: ReactNode; hint: string }[] = [
     { key: 'all', label: global ? 'all' : 'all notes', hint: global ? 'every note of yours' : 'every note filed under this project' },
+    { key: 'global', label: <><NoteScopeMark local={false} /> project notes</>, hint: SCOPE_HINT.global },
+    { key: 'local', label: <><NoteScopeMark local /> paper notes</>, hint: SCOPE_HINT.local },
     ...(global ? [
-      { key: 'global' as Scope, label: <><NoteScopeMark local={false} /> project notes</>, hint: SCOPE_HINT.global },
-      { key: 'local' as Scope, label: <><NoteScopeMark local /> paper notes</>, hint: SCOPE_HINT.local },
       { key: 'unfiled' as Scope, label: 'unfiled', hint: 'notes filed under no project' },
     ] : []),
     { key: 'starred', label: '★ starred', hint: 'the notes you starred' },
@@ -176,6 +182,7 @@ export default function NotesShelf({ global = false }: { global?: boolean }) {
         </div>
       )}
       <div className="toolbar ns-bar">
+        {toggle}
         <div className="seg" role="tablist">
           {SCOPES.map((s) => (
             <button key={s.key} className={`seg-btn${scope === s.key ? ' on' : ''}`} onClick={() => setScope(s.key)} title={s.hint}>
@@ -202,7 +209,7 @@ export default function NotesShelf({ global = false }: { global?: boolean }) {
           <button className="chip tiny ns-tagfilter" onClick={() => setTag('')} title="stop filtering by this tag">#{tag} ×</button>
         )}
         <div className="topbar-spacer" />
-        <NewNoteMenu projectId={projectId} notes={notes ?? []} onChanged={() => void load()} />
+        <NewNoteMenu projectId={projectId} />
       </div>
 
       {picked.length > 0 && (
@@ -287,7 +294,7 @@ export default function NotesShelf({ global = false }: { global?: boolean }) {
                     </td>
                     <td className="ns-note">
                       <div className="ns-titleline">
-                        <NoteScopeMark local={local} />
+                        <NoteKindSwitch note={t} onChanged={replace} />
                         <Link to={`/note/${t.id}`} className="ns-title">{plainTitle(t.title) || 'untitled'}</Link>
                       </div>
                       {t.file?.type === 'pdf'

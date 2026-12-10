@@ -12869,6 +12869,9 @@ a.dsc-row-t:hover { color: var(--accent); }
 .nscope.global { --nscope: var(--hl-magenta); }
 .nscope-glyph { color: var(--nscope); font-weight: 600; }
 .nscope-word { font: 500 11px var(--font-ui); color: var(--nscope); }
+/* ▤/◎ as a control: click to make a paper note a project note, or back. */
+.nkind-btn { display: inline-flex; align-items: center; padding: 2px 4px; margin: -2px 0; border: 1px solid transparent; border-radius: 5px; background: none; cursor: pointer; flex: none; }
+.nkind-btn:hover, .nkind-btn.on { border: var(--line); background: var(--ink-800); }
 .seg-btn .nscope { margin-right: 2px; }
 .ns-row td:nth-child(4) { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--nscope-row) 70%, transparent); }
 .ns-row.local { --nscope-row: var(--hl-cyan); }

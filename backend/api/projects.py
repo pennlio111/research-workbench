@@ -73,7 +73,8 @@ def _project_stats(db: Session, p: Project) -> dict[str, Any]:
     # than to a piece of work, and it is exactly as relevant here as anywhere.
     thoughts = db.scalar(
         select(func.count()).select_from(Thought)
-        .where(Thought.archived == 0, Thought.seen_in(p.id))
+        .where(Thought.archived == 0, Thought.seen_in(p.id),
+               Thought.tags.notlike('%"verdict"%'))  # a take is not a note
     ) or 0
     # When work last happened in it: a step logged, a paper filed, an idea
     # touched. `updated_at` is the project row's own and moves only when the

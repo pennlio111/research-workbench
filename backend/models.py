@@ -1352,8 +1352,13 @@ class Thought(Base):
 
     #: "global" makes it a project note even when it is tied to one paper —
     #: a paper note turned into a project note, or one started from a paper.
+    #: "paper" makes it a paper note even when it names other papers too — a
+    #: kept AI answer that cites a few, or a project note turned into a paper
+    #: note: it is `home_paper`'s own note.
     #: Blank: its papers decide (one → a paper note; none or several → global).
     scope: Mapped[str] = mapped_column(String, default="")
+    #: With scope "paper": the paper whose own note it is.
+    home_paper: Mapped[str] = mapped_column(String, default="")
 
     #: The original file a note was imported from, kept as it is when its
     #: format is the content (a PDF): {name, path (under files/), type, pages,
@@ -1415,6 +1420,7 @@ class Thought(Base):
             "archived": bool(self.archived),
             "answered_by": self.answered_by,
             "scope": self.scope or "",
+            "home_paper": self.home_paper or "",
             "file": {k: v for k, v in (self.file or {}).items() if k != "path"},
             "created_at": self.created_at,
             "updated_at": self.updated_at,

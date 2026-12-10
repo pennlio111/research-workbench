@@ -80,3 +80,61 @@ def test_a_project_note_started_from_a_paper(client, paper, two_projects):
     t = r.json()
     assert t["scope"] == "global" and t["projects"] == [a] and t["paper_ids"] == [paper]
     assert t["body"].startswith("# Notes on") and f"#/paper/{paper}" in t["body"]
+
+
+@pytest.fixture()
+def other_paper(db) -> str:
+    from backend.models import Paper
+    p = Paper(title="Another Test Paper", authors=["Tester, U."], year=2026)
+    db.add(p)
+    db.commit()
+    return p.id
+
+
+def _on(paper: str) -> dict:
+    return {"target_kind": "paper", "target_id": paper}
+
+
+def test_a_project_note_turned_back_into_a_paper_note(client, paper):
+    t = _note(client, anchors=[_on(paper)])
+    client.patch(f"/api/notebook/thoughts/{t['id']}", json={"scope": "global"})
+    r = client.patch(f"/api/notebook/thoughts/{t['id']}", json={"scope": "paper"})
+    assert r.status_code == 200, r.text
+    assert r.json()["home_paper_id"] == paper
+    assert t["id"] in {n["id"] for n in client.get("/api/notebook/by-paper").json().get(paper, [])}
+
+
+def test_a_note_on_two_papers_made_one_papers_note(client, paper, other_paper):
+    t = _note(client, anchors=[_on(paper), _on(other_paper)])
+    assert t["scope"] == ""
+    listed = client.get(f"/api/notebook/thoughts/{t['id']}").json()
+    assert listed["home_paper_id"] == ""            # several papers: a project note
+    r = client.patch(f"/api/notebook/thoughts/{t['id']}", json={"scope": "paper", "home_paper": other_paper})
+    assert r.json()["home_paper_id"] == other_paper and sorted(r.json()["paper_ids"]) == sorted([paper, other_paper])
+    by = client.get("/api/notebook/by-paper").json()
+    assert t["id"] in {n["id"] for n in by.get(other_paper, [])}
+    assert t["id"] not in {n["id"] for n in by.get(paper, [])}
+
+
+def test_a_note_on_no_paper_made_a_papers_note_links_it(client, paper):
+    t = _note(client)
+    assert client.patch(f"/api/notebook/thoughts/{t['id']}", json={"scope": "paper"}).status_code == 400
+    r = client.patch(f"/api/notebook/thoughts/{t['id']}", json={"scope": "paper", "home_paper": paper})
+    assert r.status_code == 200, r.text
+    assert r.json()["paper_ids"] == [paper] and r.json()["home_paper_id"] == paper
+
+
+def test_a_kept_answer_citing_others_stays_the_papers_note(client, paper, other_paper):
+    t = _note(client, anchors=[_on(paper), _on(other_paper)], scope="paper", home_paper=paper)
+    got = client.get(f"/api/notebook/thoughts/{t['id']}").json()
+    assert got["scope"] == "paper" and got["home_paper_id"] == paper
+
+
+def test_a_verdict_is_not_listed_as_a_note(client, paper):
+    take = _note(client, title="my take", tags=["verdict"], anchors=[_on(paper)])
+    listed = {x["id"] for x in client.get("/api/notebook/thoughts", params={"limit": 1000}).json()["thoughts"]}
+    assert take["id"] not in listed
+    linked = {x["id"] for x in client.get("/api/notebook/linked", params={"paper": paper}).json()["notes"]}
+    assert take["id"] not in linked
+    asked = client.get("/api/notebook/thoughts", params={"tag": "verdict", "target_kind": "paper", "target_id": paper})
+    assert take["id"] in {x["id"] for x in asked.json()["thoughts"]}

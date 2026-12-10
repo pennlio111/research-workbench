@@ -55,12 +55,23 @@ def papers_of(db: Session, thoughts: list[Thought]) -> dict[str, list[str]]:
     return out
 
 
+def home_of(t: Thought, papers: list[str]) -> str:
+    """The paper whose own note this is (a ▤ paper note), or "" for a ◎
+    project note. Pinned by scope "paper" (to `home_paper`) or "global";
+    otherwise one paper makes it that paper's note and none or several don't."""
+    if t.scope == "global":
+        return ""
+    if t.scope == "paper":
+        return t.home_paper if t.home_paper in papers else (papers[0] if papers else "")
+    return papers[0] if len(papers) == 1 else ""
+
+
 def _with_papers(db: Session, thoughts: list[Thought]) -> list[dict[str, Any]]:
     on = papers_of(db, thoughts)
     pids = list({p for ids in on.values() for p in ids})
     # Columns, not rows: a Paper row drags its notes and marks along.
     titles = dict(db.execute(select(Paper.id, Paper.title).where(Paper.id.in_(pids))).all()) if pids else {}
-    return [{**t.to_dict(), "paper_ids": on[t.id],
+    return [{**t.to_dict(), "paper_ids": on[t.id], "home_paper_id": home_of(t, on[t.id]),
              "papers": [{"id": p, "title": titles.get(p, "")} for p in on[t.id]]} for t in thoughts]
 
 
@@ -157,6 +168,10 @@ class ThoughtIn(BaseModel):
     #: passage you were reading, and a second round trip to say so is a second
     #: chance to not bother.
     anchors: list[AnchorIn] = Field(default_factory=list)
+    #: "paper" makes it a paper note (on `home_paper`, else its first paper)
+    #: even when it names others; "global" a project note; "" its papers decide.
+    scope: str = ""
+    home_paper: str = ""
 
 
 @router.get("/thoughts")
@@ -172,6 +187,10 @@ def list_thoughts(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     stmt = select(Thought).where(Thought.archived == (1 if archived else 0))
+    # A verdict is your take on a paper, kept with the paper (the Guide, the
+    # library's take column) — not a note. Asked for by its tag only.
+    if tag != "verdict":
+        stmt = stmt.where(Thought.tags.notlike('%"verdict"%'))
     if project:
         # Unfiled thoughts come back for every project, and that is the whole
         # point of leaving `project_id` blank: a thought about how attention
@@ -212,8 +231,9 @@ def notes_by_paper(db: Session = Depends(get_db)) -> dict[str, Any]:
     on = papers_of(db, rows)
     out: dict[str, list[dict[str, Any]]] = {}
     for t in rows:
-        if len(on[t.id]) == 1 and t.scope != "global":
-            out.setdefault(on[t.id][0], []).append({
+        home = home_of(t, on[t.id])
+        if home:
+            out.setdefault(home, []).append({
                 "id": t.id, "title": t.title, "gist": (t.body or "")[:200], "kind": t.kind,
                 "tags": t.tags or [], "starred": bool(t.starred), "anchor": bool(t.anchor),
                 "projects": [f.project_id for f in t.filings], "updated_at": t.updated_at,
@@ -449,9 +469,39 @@ def create_thought(body: ThoughtIn, db: Session = Depends(get_db)) -> dict[str, 
     db.flush()
     for a in body.anchors:
         db.add(_make_anchor(db, t.id, a))
+    db.flush()
+    db.refresh(t)
+    _set_scope(db, t, body.scope, body.home_paper, strict=False)
     db.commit()
     db.refresh(t)
     return t.to_dict()
+
+
+def _set_scope(db: Session, t: Thought, scope: str, home: str = "", strict: bool = True) -> None:
+    """Make a note a ◎ project note ("global"), a ▤ paper note ("paper", on
+    `home` — linked to it first if it is not already — or on its first paper),
+    or let its papers decide (""). A paper note with no paper to be on stays a
+    project note."""
+    if scope == "global":
+        t.scope, t.home_paper = "global", ""
+        return
+    if scope != "paper":
+        t.scope, t.home_paper = "", ""
+        return
+    papers = papers_of(db, [t])[t.id]
+    if home and home not in papers:
+        if db.get(Paper, home) is None:
+            raise HTTPException(404, "no such paper")
+        db.add(_make_anchor(db, t.id, AnchorIn(target_kind="paper", target_id=home)))
+        db.flush()
+        db.refresh(t)
+        papers = [*papers, home]
+    if not papers:
+        if not strict:  # written with no paper after all: its papers decide
+            t.scope, t.home_paper = "", ""
+            return
+        raise HTTPException(400, "a paper note needs a paper — pick the one it is on")
+    t.scope, t.home_paper = "paper", home or papers[0]
 
 
 class ThoughtPatch(BaseModel):
@@ -465,8 +515,10 @@ class ThoughtPatch(BaseModel):
     archived: bool | None = None
     starred: bool | None = None
     anchor: bool | None = None
-    #: "global" to make it a project note; "" to let its papers decide.
+    #: "global" to make it a project note; "paper" a paper note (on
+    #: `home_paper`, linked to it if need be); "" to let its papers decide.
     scope: str | None = None
+    home_paper: str = ""
 
 
 @router.get("/thoughts/{tid}")
@@ -499,7 +551,7 @@ def update_thought(tid: str, body: ThoughtPatch, db: Session = Depends(get_db)) 
     if body.anchor is not None:
         t.anchor = 1 if body.anchor else 0
     if body.scope is not None:
-        t.scope = "global" if body.scope == "global" else ""
+        _set_scope(db, t, body.scope, body.home_paper)
     db.commit()
     db.refresh(t)
     return _with_papers(db, [t])[0]
@@ -695,7 +747,8 @@ def linked_notes(paper: str = "", limit: int = 40, db: Session = Depends(get_db)
         holding = holding.union(select(Anchor.thought_id).where(
             Anchor.target_kind == "paper", Anchor.target_id == paper))
     stmt = (select(Thought)
-            .where(Thought.id.in_(holding), Thought.archived == 0)
+            .where(Thought.id.in_(holding), Thought.archived == 0,
+                   Thought.tags.notlike('%"verdict"%'))  # a take is not a note
             .order_by(Thought.updated_at.desc()))
     if not paper:
         stmt = stmt.limit(max(1, min(limit, 200)))

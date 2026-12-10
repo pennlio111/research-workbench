@@ -16,7 +16,7 @@
  * humbling one. It is also the field that decides when this comes back.
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../api'
 import { useStore, withToast } from '../../store'
 import type { AnchorRelation, Sketch, TargetKind, ThoughtKind } from '../../types'
@@ -74,6 +74,17 @@ export default function Composer({
   const [anchors, setAnchors] = useState<Picked[]>(
     [...(seed?.anchor ? [seed.anchor] : []), ...(seed?.extraAnchors ?? [])],
   )
+  /** Started on a paper (the reader: a passage, a kept answer): a ▤ paper
+   *  note on it by default, even when it goes on to cite other papers —
+   *  which alone would make it a project note. One switch makes it a ◎
+   *  project note instead. */
+  const seedPaper = useMemo(() => {
+    if (seed?.edit) return null
+    const on = [...(seed?.anchor ? [seed.anchor] : []), ...(seed?.extraAnchors ?? [])]
+      .find((a) => a.target_kind === 'paper' || a.target_kind === 'mark')
+    return on ? { id: on.target_kind === 'paper' ? on.target_id : '' } : null
+  }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  const [paperNote, setPaperNote] = useState(true)
   /** Which box on the canvas is being tied, if the picker was opened from it. */
   const [drawing, setDrawing] = useState(!!seed?.draw)
   const [sketch, setSketch] = useState<Sketch>({})
@@ -185,6 +196,7 @@ export default function Composer({
           body: withOutline(body, sketch),
           kind,
           project_id: projectId,
+          ...(seedPaper ? { scope: paperNote ? 'paper' as const : 'global' as const, home_paper: seedPaper.id } : {}),
           confidence,
           tags: tags.split(',').map((s) => s.trim()).filter(Boolean),
           sketch: hasSketch(sketch) ? sketch : {},
@@ -340,6 +352,14 @@ export default function Composer({
           }}
             title="Some things are three circles and two arrows, not a sentence">✎ draw</button>
           <div className="topbar-spacer" />
+          {seedPaper && (
+            <select className="input tiny compose-kind" value={paperNote ? 'paper' : 'project'}
+              onChange={(e) => setPaperNote(e.target.value === 'paper')}
+              title="A paper note is listed under the paper it was written on, even if it cites others; a project note sits at the level of the work">
+              <option value="paper">▤ a paper note</option>
+              <option value="project">◎ a project note</option>
+            </select>
+          )}
           {!seed?.edit && (
             <select className="input tiny compose-under" value={projectId} onChange={(e) => setProjectId(e.target.value)}
               title="The project this note is filed under">
