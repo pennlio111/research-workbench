@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../../api'
-import type { Annotation, MarkTag, SearchHit, TagPaper } from '../../types'
+import type { Annotation, MarkTag, Paper, SearchHit, TagPaper } from '../../types'
+import PaperTagPicker from '../PaperTagPicker'
 import { Spinner } from '../ui'
 import { markHue } from './Minimap'
 import { markStandIn } from './tools'
@@ -54,6 +55,8 @@ export function TagPanel({
   onOpenBeside,
   onRename,
   onDrop,
+  paper,
+  onPaperTags,
 }: {
   tags: MarkTag[]
   /** Every mark in THIS paper — one half of every thread. */
@@ -76,7 +79,12 @@ export function TagPanel({
    *  editor can stay open over a request that failed. */
   onRename: (from: string, to: string) => Promise<boolean>
   onDrop: (name: string) => Promise<boolean>
+  /** The paper being read, and how to write its own tags — the top of the tab. */
+  paper?: Paper | null
+  onPaperTags?: (tags: string[]) => Promise<unknown>
 }) {
+  const [showConcepts, setShowConcepts] = useState(false)
+  const [allAway, setAllAway] = useState(false)
   /**
    * Which papers carry a tag, fetched per thread and only when it is opened.
    *
@@ -129,18 +137,37 @@ export function TagPanel({
       )
   }, [tags, marks])
 
+  /** The paper's own tags: what this paper is about, filed library-wide.
+   *  Suggestions come from the tags on its marks, then the library's. */
+  const paperSection = paper && onPaperTags && (
+    <div className="paper-tags-section">
+      <div className="micro" style={{ marginBottom: 6 }}>This paper</div>
+      <PaperTagPicker paper={paper} markTags={tags} onSave={onPaperTags} />
+    </div>
+  )
+
   if (tags.length === 0) {
     return (
-      <p className="tiny dim" style={{ lineHeight: 1.65 }}>
-        No tags yet. Tag a mark — in its bubble, or from the Marks list — and it becomes a thread:
-        its passages here, the other papers carrying it, and its own line down the map beside the
-        pages.
-      </p>
+      <>
+        {paperSection}
+        <div className="micro" style={{ margin: '18px 0 6px' }}>Tags on your marks</div>
+        <p className="tiny dim" style={{ lineHeight: 1.65 }}>
+          None yet. Select words and press # (or T), or tag a mark in its bubble — it becomes a
+          thread: its passages here, the other papers carrying it, and its own line down the map.
+        </p>
+      </>
     )
   }
 
-  const here = threads.filter((t) => t.here.length > 0)
-  const away = threads.filter((t) => t.here.length === 0)
+  // ◆ concepts are tags too, under the hood, but they have their own map; here
+  // they would bury the tags you wrote by hand, so they fold into one line.
+  const isConcept = (t: Thread) => t.tag.name.startsWith('concept:')
+  const own = threads.filter((t) => !isConcept(t))
+  const concepts = threads.filter(isConcept)
+  const here = own.filter((t) => t.here.length > 0)
+  const awayAll = own.filter((t) => t.here.length === 0)
+  const AWAY_CLAMP = 8
+  const away = allAway ? awayAll : awayAll.slice(0, AWAY_CLAMP)
 
   const row = (t: Thread) => (
     <ThreadRow
@@ -165,9 +192,10 @@ export function TagPanel({
 
   return (
     <>
-      <div className="hstack" style={{ marginBottom: 9 }}>
+      {paperSection}
+      <div className="hstack" style={{ margin: paperSection ? '18px 0 9px' : '0 0 9px' }}>
         <span className="micro">
-          {here.length} of {tags.length} tags in this paper
+          Tags on your marks · {here.length} here · {own.length} in your library
         </span>
         <div className="topbar-spacer" />
         {recalled.length > 0 && (
@@ -203,6 +231,21 @@ export function TagPanel({
             not in this paper — but in your library
           </div>
           {away.map(row)}
+          {awayAll.length > AWAY_CLAMP && (
+            <button className="btn ghost tiny" style={{ marginTop: 4 }} onClick={() => setAllAway((v) => !v)}>
+              {allAway ? 'show fewer' : `show all ${awayAll.length}`}
+            </button>
+          )}
+        </>
+      )}
+
+      {concepts.length > 0 && (
+        <>
+          <button className="btn ghost tiny" style={{ marginTop: 14 }} onClick={() => setShowConcepts((v) => !v)}
+            title="◆ concept labels are stored as tags; they live on the concept map">
+            ◆ {concepts.length} concept{concepts.length === 1 ? '' : 's'} {showConcepts ? '▾' : '▸'}
+          </button>
+          {showConcepts && concepts.map(row)}
         </>
       )}
 
@@ -296,7 +339,7 @@ function ThreadRow({
         onClick={() => onFocus(tag.name)}
         title={open ? 'stop following this thread' : 'follow this thread — and aim the map at it'}
       >
-        <span className="thread-name">{tag.name}</span>
+        <span className="thread-name" title={tag.name}>{tag.name}</span>
         <span className="thread-here mono">{here.length || '·'}</span>
         <span className="thread-lib mono">
           {tag.count}

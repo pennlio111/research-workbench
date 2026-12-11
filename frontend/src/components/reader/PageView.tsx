@@ -17,7 +17,7 @@ export const isBroad = (w: number) => w >= 0.006
    card when the marker is pointed at, and stays open when it is clicked. */
 
 const FRONT_GLYPH: Record<FrontRole, string> = { claim: '◆', dig: '⇄', challenge: '?' }
-const FRONT_WORD: Record<FrontRole, string> = { claim: 'Claim', dig: 'Compare', challenge: 'Challenge' }
+const FRONT_WORD: Record<FrontRole, string> = { claim: 'Claim', dig: 'Compare', challenge: 'Critic' }
 /** A note of yours marked as a claim, a challenge or a comparison — pinned in
  *  the margin like the AI's, in the same colours, under your own number. */
 type YourRole = FrontRole | 'example'

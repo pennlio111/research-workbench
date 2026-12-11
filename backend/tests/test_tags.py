@@ -67,3 +67,21 @@ def test_the_second_paper_to_claim_a_new_tag_still_gets_it(client, db, monkeypat
 
 def test_a_paper_still_needs_a_title(client, paper):
     assert client.patch(f"/api/papers/{paper}", json={"title": "   "}).status_code == 400
+
+
+def test_case_is_resolved_to_one_stored_spelling(client, db):
+    a, b = _paper(db, "First"), _paper(db, "Second")
+    client.patch(f"/api/papers/{a}", json={"tags": ["Widget"]})
+    client.patch(f"/api/papers/{b}", json={"tags": ["widget"]})
+
+    for pid in (a, b):
+        assert client.get(f"/api/papers/{pid}").json()["tags"] == ["Widget"]
+    names = [t["name"] for t in client.get("/api/papers/tags").json()]
+    assert names.count("Widget") == 1
+    assert names.count("widget") == 0
+
+
+def test_blanks_and_case_duplicates_collapse(client, db):
+    pid = _paper(db, "Case-insensitive list")
+    client.patch(f"/api/papers/{pid}", json={"tags": ["x", "X", " "]})
+    assert client.get(f"/api/papers/{pid}").json()["tags"] == ["x"]

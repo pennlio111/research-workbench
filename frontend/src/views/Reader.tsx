@@ -1088,6 +1088,17 @@ export default function Reader() {
     [addMarks, color],
   )
 
+  /** The paper's own tags (not a mark's), shown at once and then re-read, so
+   *  the spelling the library already uses for a tag is the one on screen. */
+  const savePaperTags = useCallback(
+    async (next: string[]) => {
+      setPaper((p) => (p ? { ...p, tags: next } : p))
+      await withToast(api.patchPaper(id, { tags: next }))
+      await api.paper(id).then(setPaper).catch(() => {})
+    },
+    [id],
+  )
+
   /** Label a passage straight from the selection — claim, challenge,
    *  compare, example — in the label's colour, the bubble open on its note. */
   const roleFromSelection = useCallback(
@@ -2974,6 +2985,13 @@ export default function Reader() {
         startThought()
         return
       }
+      // t with words selected: highlight them and open the bubble on its tag
+      // field. With no selection, t opens the active mark's tag field.
+      if (e.key === 't' && !mod && sel) {
+        e.preventDefault()
+        void markSelection(sel.pages, 'highlight', 'tag')
+        return
+      }
       if (e.key === 't' && activeMark) {
         e.preventDefault()
         setPopFocus('tag')
@@ -3677,6 +3695,8 @@ export default function Reader() {
                           toggleRecall(t)
                         }}
                         links={popLinks(active)}
+                        paperTags={paper.tags}
+                        onTagPaper={(name) => void savePaperTags([...paper.tags, name])}
                       />
                     </MarkPopAnchor>
                   ) : null
@@ -3855,7 +3875,7 @@ export default function Reader() {
               // it is in front of you while you read that paper.
               { key: 'open' as const, label: 'Questions', n: openCount || undefined },
               { key: 'marks' as const, label: 'Marks', n: humanMarks.length },
-              { key: 'tags' as const, label: 'Tags', n: tags.length },
+              { key: 'tags' as const, label: 'Tags', n: (paper?.tags.length ?? 0) + tags.filter((t) => t.here > 0 && !t.name.startsWith('concept:')).length },
               // Your notes on this paper: notebook notes, on the paper or on passages of it.
               { key: 'links' as const, label: 'Notes on it', n: linked.length || undefined },
               ...(q.trim() || tab === 'find'
@@ -3989,6 +4009,8 @@ export default function Reader() {
                 onOpenBeside={openBeside}
                 onRename={renameTag}
                 onDrop={dropTag}
+                paper={paper}
+                onPaperTags={savePaperTags}
               />
             )}
             {tab === 'links' && (

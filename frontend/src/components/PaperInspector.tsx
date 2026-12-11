@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import PaperTagPicker from './PaperTagPicker'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import ConfirmDelete from './ConfirmDelete'
@@ -723,35 +724,12 @@ function ManageCard({
 }
 
 function TagEditor({ paper, onSave }: { paper: Paper; onSave: (tags: string[]) => void }) {
-  const [draft, setDraft] = useState('')
   return (
     <div className="card">
       <div className="card-head">
         <span className="card-title">Tags</span>
       </div>
-      <div className="chip-row" style={{ marginBottom: 8 }}>
-        {paper.tags.map((t) => (
-          <span key={t} className="chip">
-            {t}
-            <button onClick={() => onSave(paper.tags.filter((x) => x !== t))} aria-label={`remove ${t}`}>
-              ×
-            </button>
-          </span>
-        ))}
-        {paper.tags.length === 0 && <span className="tiny faint">none</span>}
-      </div>
-      <input
-        className="input"
-        value={draft}
-        placeholder="add a tag, then Enter"
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && draft.trim()) {
-            onSave([...paper.tags, draft.trim()])
-            setDraft('')
-          }
-        }}
-      />
+      <PaperTagPicker paper={paper} onSave={onSave} />
     </div>
   )
 }

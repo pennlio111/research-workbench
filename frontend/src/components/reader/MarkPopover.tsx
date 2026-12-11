@@ -116,8 +116,8 @@ const ROLE_COLOR = { claim: 'yellow', challenge: 'magenta', dig: 'cyan', example
 const YOUR_ROLES = [
   { role: 'claim', glyph: '◆', word: 'Claim', hint: 'A claim the paper makes — it joins your take, to judge',
     ph: 'What does it claim? Does it hold? Type @ to link a paper or cite a concept.' },
-  { role: 'challenge', glyph: '?', word: 'Challenge', hint: 'A doubt or a test for the paper — it joins your take',
-    ph: 'What would you challenge — what would have to be true? Type @ to link a paper or cite a concept.' },
+  { role: 'challenge', glyph: '?', word: 'Critic', hint: 'A critique: a gap or weakness in the paper — it joins your take',
+    ph: 'What is missing or weak — what would have to be true? Type @ to link a paper or cite a concept.' },
   { role: 'dig', glyph: '⇄', word: 'Compare', hint: 'Compare with another paper or passage',
     ph: 'Compare with what? Type @ to link the paper or passage, or cite a concept.' },
   { role: 'example', glyph: '▤', word: 'Example', hint: 'An example or a result — what the paper shows, not what it says',
@@ -133,6 +133,8 @@ export default function MarkPopover({
   onClose,
   onRecall,
   links,
+  onTagPaper,
+  paperTags,
 }: {
   mark: Annotation
   tags: MarkTag[]
@@ -143,6 +145,10 @@ export default function MarkPopover({
   onClose: () => void
   onRecall: (tag: string) => void
   links?: PopLinks
+  /** Tag the paper itself with this mark's tag — offered beside each tag chip
+   *  when the paper does not carry it yet. Absent in the compare pane. */
+  onTagPaper?: (name: string) => void
+  paperTags?: string[]
 }) {
   const [draft, setDraft] = useState('')
   const [showTag, setShowTag] = useState(focus === 'tag')
@@ -305,8 +311,10 @@ export default function MarkPopover({
   }, [])
 
   const addTag = (raw: string) => {
-    const t = raw.trim()
-    if (!t) return
+    const typed = raw.trim()
+    if (!typed) return
+    // The library's spelling wins, so "rl" and "RL" stay one thread.
+    const t = tags.find((x) => x.name.toLowerCase() === typed.toLowerCase())?.name ?? typed
     if (!mark.tags.some((x) => x.toLowerCase() === t.toLowerCase())) {
       onPatch({ tags: [...mark.tags, t] })
     }
@@ -316,6 +324,16 @@ export default function MarkPopover({
   const suggestions = tags
     .filter((t) => !mark.tags.some((x) => x.toLowerCase() === t.name.toLowerCase()))
     .slice(0, 40)
+  /** The ones shown as chips under the field: your own tags (not ◆ concepts,
+   *  not the AI read's), the ones already used in this paper first. */
+  const offered = (() => {
+    const q = draft.trim().toLowerCase()
+    return suggestions
+      .filter((t) => !t.name.startsWith('concept:') && !t.name.startsWith('ai:') && (!q || t.name.toLowerCase().includes(q)))
+      .sort((a, b) => b.here - a.here || b.count - a.count)
+      .slice(0, 6)
+  })()
+  const onPaper = (t: string) => (paperTags ?? []).some((x) => x.toLowerCase() === t.toLowerCase())
 
   /** The note in hand, when this mark is not in it yet — what ⏎ on an empty
    *  link field means, so linking the next passage costs one key. */
@@ -473,7 +491,7 @@ export default function MarkPopover({
             e.stopPropagation()
             const n = e.altKey && !e.metaKey && !e.ctrlKey ? ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code) : -1
             if (n >= 0 && mark.origin !== 'ai') {
-              // ⌥1 claim · ⌥2 challenge · ⌥3 compare, without leaving the note.
+              // ⌥1 claim · ⌥2 critic · ⌥3 compare, without leaving the note.
               e.preventDefault()
               if (n === 4) toggleConcept()
               else setRole(YOUR_ROLES[n].role)
@@ -528,6 +546,9 @@ export default function MarkPopover({
                 title={t.startsWith('concept:') ? 'A concept of yours — it is on the concept map, with every passage and paper linked to it' : `recall everything tagged “${t}”`}>
                 {t.startsWith('concept:') ? `◆ ${t.slice(8)}` : `# ${t}`}
               </button>
+              {onTagPaper && !onPaper(t) && (
+                <button className="tag-up" onClick={() => onTagPaper(t)} title={`also tag the paper “${t}”`}>↑ paper</button>
+              )}
               <button onClick={() => onPatch({ tags: mark.tags.filter((x) => x !== t) })} title="remove tag">×</button>
             </span>
           ))}
@@ -591,6 +612,16 @@ export default function MarkPopover({
               </option>
             ))}
           </datalist>
+          {offered.length > 0 && (
+            <div className="chip-row" style={{ marginTop: 6 }}>
+              {offered.map((t) => (
+                <button key={t.name} className="chip suggest" title={t.name} onClick={() => addTag(t.name)}>
+                  <span className="chip-name">{t.name}</span>
+                  <span className="hint">{t.here > 0 ? 'here' : t.count}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </>
       )}
 

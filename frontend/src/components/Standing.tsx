@@ -40,10 +40,13 @@ export function standingWhy(s: Standing): string {
     .join('\n')
 }
 
-/** For a table row: a four-step meter and the one fact that earns most. */
+/** For a table row: a four-step meter, then the venue and every top lab —
+ *  wrapping inside the cell rather than keeping only the first. With neither,
+ *  the citation count stands in. */
 export function StandingCell({ s }: { s?: Standing | null }) {
   if (!s) return <span className="faint tiny" title="not looked up yet">·</span>
-  const lead = s.venue || s.labs[0] || (s.citations >= 50 ? `${citations(s.citations)} cited` : '')
+  const labs = s.labs.filter((l) => l && l !== s.venue)
+  const cited = !s.venue && labs.length === 0 && s.citations >= 50 ? `${citations(s.citations)} cited` : ''
   return (
     <span className={`standing-cell tier-${s.tier}`} title={standingWhy(s)}>
       <span className="standing-bars" aria-label={TIER_LABEL[s.tier]}>
@@ -51,7 +54,15 @@ export function StandingCell({ s }: { s?: Standing | null }) {
           <i key={i} className={i < TIER_BARS[s.tier] ? 'on' : ''} />
         ))}
       </span>
-      {lead && <span className="standing-lead">{lead}</span>}
+      {(s.venue || labs.length > 0 || cited) && (
+        <span className="standing-lead">
+          {s.venue && <span className="standing-venue">{s.venue}</span>}
+          {labs.map((l) => (
+            <span key={l} className="standing-lab">{l}</span>
+          ))}
+          {cited && <span>{cited}</span>}
+        </span>
+      )}
     </span>
   )
 }

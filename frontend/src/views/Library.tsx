@@ -95,7 +95,7 @@ const COL_W: Record<Col, number> = {
   tldr: 330,
   score: 82,
   year: 70,
-  standing: 112,
+  standing: 168,
   added: 74,
   ply: 62,
   marks: 76,

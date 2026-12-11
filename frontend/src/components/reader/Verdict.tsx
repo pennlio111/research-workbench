@@ -118,7 +118,7 @@ export default function VerdictCard({ paperId, paperTitle, claims = [], tick = 0
           Notes — + good · = so-so · − not good ✎
         </button>
         <p className="take-hint">
-          Note what is good, so-so and not good{claims.length ? `, and judge the abstract’s ${claims.length} claims and challenges` : ''}. Cite anything on this paper with @.
+          Note what is good, so-so and not good{claims.length ? `, and judge the abstract’s ${claims.length} claims and critiques` : ''}. Cite anything on this paper with @.
         </p>
         {editor}
       </div>
@@ -168,7 +168,7 @@ export default function VerdictCard({ paperId, paperTitle, claims = [], tick = 0
         // Folded: the card is your + / = / − points; the claims, challenges
         // and comparisons are one click away, with what is left to do on the fold.
         <details className="take-board">
-          <summary>Claims &amp; challenges {take.rows.length - nCompare}{nCompare ? ` · comparisons ${nCompare}` : ''}{open ? ` · ${take.rows.filter(todo).length} to do` : ''}</summary>
+          <summary>Claims &amp; critiques {take.rows.length - nCompare}{nCompare ? ` · comparisons ${nCompare}` : ''}{open ? ` · ${take.rows.filter(todo).length} to do` : ''}</summary>
           <ClaimBoard rows={take.rows} claims={claims} onChange={(i, row) => void saveRow(i, row)} />
         </details>
       )}
@@ -237,7 +237,7 @@ function ClaimBoard({ rows, claims, onChange }: { rows: Row[]; claims: Annotatio
       )}
       {asked.map(({ r, i }) => row(r, i, CLAIM_STATES, 'because… (@ to cite a comment)'))}
       {challenges.length > 0 && (
-        <div className="claim-head micro">Does it survive the challenges? <span className="faint">{challenges.filter((x) => x.r.status).length} of {challenges.length}</span></div>
+        <div className="claim-head micro">Does it survive the critiques? <span className="faint">{challenges.filter((x) => x.r.status).length} of {challenges.length}</span></div>
       )}
       {challenges.map(({ r, i }) => row(r, i, CHALLENGE_STATES, 'my answer… (@ to cite a comment)'))}
       {compares.length > 0 && (
@@ -332,7 +332,7 @@ export function Scoreline({ score }: { score: Score }) {
       )}
       {score.challenges > 0 && (
         <span className="take-group">
-          <b>Challenges</b>
+          <b>Critiques</b>
           {dots('survives', score.survives, 'survived')}
           {dots('partly', score.partly, 'partly')}
           {dots('falls', score.falls, 'fell')}
@@ -356,7 +356,7 @@ export function takeScore(body: string): { value: number; judged: number; says: 
   const part = (n: number, w: string) => (n ? `${n} ${w}` : '')
   const claims = [part(s.holds, 'held'), part(s.halfway, 'partly'), part(s.fails, 'failed')].filter(Boolean).join(', ')
   const challenges = [part(s.survives, 'survived'), part(s.partly, 'partly'), part(s.falls, 'fell')].filter(Boolean).join(', ')
-  const says = [claims && `claims: ${claims}`, challenges && `challenges: ${challenges}`].filter(Boolean).join(' · ')
+  const says = [claims && `claims: ${claims}`, challenges && `critiques: ${challenges}`].filter(Boolean).join(' · ')
   return { value: Math.round(value * 10) / 10, judged, says }
 }
 

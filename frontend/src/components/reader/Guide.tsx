@@ -397,7 +397,7 @@ export default function GuidePanel({
                 : 'abstract notes'}{' '}
               existed. Add {anchors.length === 0 ? 'the research question, the questions that unpack the TL;DR' : ''}
               {anchors.length === 0 && front.length === 0 ? ' and ' : ''}
-              {front.length === 0 ? 'notes on the abstract — claims, what to compare, what to challenge' : ''}. Two
+              {front.length === 0 ? 'notes on the abstract — claims, what to compare, what to critique' : ''}. Two
               small calls; the rest of the guide is kept.
             </span>
             <button className="btn tiny" onClick={onAnchors} disabled={running}>

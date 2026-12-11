@@ -17,7 +17,7 @@ import type { HighlightColor, MarkKind, PopFocus } from '../../types'
  */
 const ROLES = [
   { role: 'claim', glyph: '◆', word: 'Claim', key: '1', hint: 'A claim the paper makes — it joins your take, to judge' },
-  { role: 'challenge', glyph: '?', word: 'Challenge', key: '2', hint: 'A doubt or a test for the paper — it joins your take' },
+  { role: 'challenge', glyph: '?', word: 'Critic', key: '2', hint: 'A critique: a gap or weakness in the paper — it joins your take' },
   { role: 'dig', glyph: '⇄', word: 'Compare', key: '3', hint: 'Compare with another paper or passage' },
   { role: 'example', glyph: '▤', word: 'Example', key: '4', hint: 'An example or a result — what the paper shows' },
 ] as const
@@ -106,6 +106,10 @@ export default function SelectionBar({
       <button className="sel-act sel-note" onClick={() => onMark(sel.pages, 'highlight', 'note')}
         title="highlight and write a note on it, with no label (W)" aria-label="note">
         ✎
+      </button>
+      <button className="sel-act" onClick={() => onMark(sel.pages, 'highlight', 'tag')}
+        title="highlight and tag it (T)" aria-label="tag">
+        #
       </button>
       <span className="tool-sep" />
       {onAddPaper && (

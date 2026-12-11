@@ -110,7 +110,7 @@ export default function CoverStamp({ paperId, onOpen }: { paperId: string; onOpe
         )}
         {chall.length > 0 && (
           <span className="cs-row">
-            <b>Challenges</b>
+            <b>Critiques</b>
             {dot('good', count(chall, 'survives'), 'survived')}
             {dot('ok', count(chall, 'partly'), 'partly')}
             {dot('bad', count(chall, 'falls'), 'fell')}

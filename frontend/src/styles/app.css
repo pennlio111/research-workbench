@@ -638,6 +638,45 @@ input[type='radio'] {
 .chip.dim {
   color: var(--paper-faint);
 }
+/* Paper-level tag picker, and the suggestions the picker and the mark bubble
+   both show. `.paper-tags` is the picker's container; `.suggest` chips are a
+   clickable offer rather than a fact, so they are dashed and muted. */
+.chip .chip-name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chip.suggest {
+  border-style: dashed;
+  color: var(--paper-faint);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .chip.suggest:hover {
+    color: var(--paper);
+    border-color: var(--accent);
+  }
+}
+.paper-tags-section {
+  padding-bottom: 14px;
+  border-bottom: var(--line-soft);
+}
+.tag-chip .tag-up {
+  font-size: 0.8em;
+  color: var(--paper-faint);
+  padding: 0 4px;
+}
+@media (hover: hover) {
+  .tag-chip .tag-up:hover {
+    color: var(--accent);
+  }
+}
+.chip .hint {
+  font-size: 0.85em;
+  color: var(--paper-faint);
+  opacity: 0.7;
+}
 /* The page a note is about, where pressing it goes there: in the reader the
    stack scrolls, in the library the paper opens at that page. A chip rather
    than a link because it is a fact about the note first and a destination
@@ -7642,7 +7681,7 @@ kbd {
 }
 .standing-cell {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   max-width: 100%;
   min-width: 0;
@@ -7672,13 +7711,34 @@ kbd {
 .standing-bars i.on {
   background: var(--tier);
 }
+.standing-cell .standing-bars {
+  margin-top: 1px;
+}
+/* Venue and every top lab, wrapping inside the cell: dropping all but the
+   first hid exactly what the column is for. */
 .standing-lead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 0;
   font-size: var(--fs-tiny);
+  line-height: 1.35;
   color: var(--paper-dim);
+  min-width: 0;
+}
+.standing-lead > span {
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
+  max-width: 100%;
+}
+.standing-lead > span + span::before {
+  content: '·';
+  margin: 0 4px;
+  color: var(--paper-ghost);
+}
+.standing-venue {
+  color: var(--paper);
+  font-weight: 500;
 }
 .standing-card .card-head {
   display: flex;

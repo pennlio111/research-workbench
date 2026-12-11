@@ -738,11 +738,18 @@ def patch_paper(pid: str, body: PaperPatch, db: Session = Depends(get_db)) -> di
         setattr(p, k, v)
     if tags is not None:
         p.tags.clear()
+        seen: set[str] = set()
         for name in tags:
-            name = name.strip()
+            name = (name or "").strip()[:64]
             if not name:
                 continue
-            tag = db.scalar(select(Tag).where(Tag.name == name)) or Tag(name=name)
+            key = name.lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            tag = (
+                db.scalar(select(Tag).where(func.lower(Tag.name) == key)) or Tag(name=name)
+            )
             db.add(tag)
             db.flush()
             p.tags.append(tag)
