@@ -43,6 +43,10 @@ export default function PaperInspector({
   const [busy, setBusy] = useState('')
   /** The paper whose parse was asked for with nothing changed: asking again means it. */
   const [same, setSame] = useState('')
+  // The hidden file picker behind Upload PDF. Up here with the other hooks:
+  // below the loading return it would change the hook order once the paper
+  // arrives.
+  const pdfInput = useRef<HTMLInputElement>(null)
   const [confirming, setConfirming] = useState(false)
   const [editing, setEditing] = useState(false)
   const [similar, setSimilar] = useState<{ paper_id: string; title: string; score: number }[] | null>(null)
@@ -124,6 +128,21 @@ export default function PaperInspector({
     }
   }
 
+  // When it cannot be fetched (paywalled, offline, a title-only record): the
+  // file from disk, stored on this paper.
+  const attachPdf = async (file: File | undefined) => {
+    if (!file) return
+    setBusy('upload')
+    const r = await withToast(api.attachPdf(paper.id, file))
+    setBusy('')
+    if (pdfInput.current) pdfInput.current.value = ''
+    if (r) {
+      toast(`PDF stored · ${r.page_count} pages, ${r.fulltext_chars.toLocaleString()} characters of text`, 'ok')
+      await load()
+      onChanged?.()
+    }
+  }
+
   const a = paper.analysis
   const selected = isSelected(paper.id)
 
@@ -152,9 +171,26 @@ export default function PaperInspector({
               Read
             </button>
           ) : (
-            <button className="btn tiny" onClick={fetchPdf} disabled={busy === 'pdf'}>
-              {busy === 'pdf' ? <Spinner /> : 'Get PDF'}
-            </button>
+            <>
+              <button className="btn tiny" onClick={fetchPdf} disabled={busy === 'pdf' || busy === 'upload'}>
+                {busy === 'pdf' ? <Spinner /> : 'Get PDF'}
+              </button>
+              <button
+                className="btn tiny"
+                onClick={() => pdfInput.current?.click()}
+                disabled={busy === 'pdf' || busy === 'upload'}
+                title="attach the PDF from your disk — for papers it cannot fetch"
+              >
+                {busy === 'upload' ? <Spinner /> : 'Upload PDF'}
+              </button>
+              <input
+                ref={pdfInput}
+                type="file"
+                accept="application/pdf,.pdf"
+                hidden
+                onChange={(e) => attachPdf(e.target.files?.[0])}
+              />
+            </>
           )}
           <button className="btn tiny" onClick={analyze} disabled={busy === 'analyze'}>
             {busy === 'analyze' ? <Spinner /> : same === paper.id ? 'Parse anyway' : paper.analyzed ? 'Re-parse advance' : 'Parse advance'}

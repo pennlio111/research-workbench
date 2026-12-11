@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -132,6 +132,22 @@ def fetch_pdf(pid: str, db: Session = Depends(get_db)) -> dict[str, Any]:
         ingest.fetch_pdf(p)
     except (metadata.ResolveError, ingest.IngestError) as e:
         raise HTTPException(400, f"{e} — add a PDF link in the details panel, or upload the file")
+    chars = ingest.extract_fulltext(p)
+    db.commit()
+    return {"pdf": True, "fulltext_chars": chars, "page_count": p.page_count}
+
+
+@router.post("/papers/{pid}/pdf")
+async def attach_pdf(pid: str, file: UploadFile = File(...), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """The file itself, for a paper whose PDF cannot be fetched (paywalled,
+    offline, a title-only record): stored on this paper, not imported as a
+    new one, and read for its text like a fetched PDF."""
+    p = get_paper(db, pid)
+    data = await file.read()
+    try:
+        ingest.store_pdf_bytes(p, data)
+    except ingest.IngestError as e:
+        raise HTTPException(400, str(e))
     chars = ingest.extract_fulltext(p)
     db.commit()
     return {"pdf": True, "fulltext_chars": chars, "page_count": p.page_count}

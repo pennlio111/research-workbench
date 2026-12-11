@@ -1088,6 +1088,13 @@ button.chip.anchor {
   border-style: dashed;
   color: var(--warn);
 }
+/* A PDF from the desktop held over a row that has none: it lands there. */
+tr.file-over > td {
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+tr.file-over > td:first-child {
+  box-shadow: inset 2px 0 0 var(--warn);
+}
 /* The machine's side of the row. Lit when there is a guided read to open,
    amber when the read landed but its margin is empty, and all but invisible
    when the paper is only imported — an absence should not compete with the

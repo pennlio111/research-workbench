@@ -74,3 +74,26 @@ def test_fetch_pdf_with_nothing_known_is_a_clear_400(client, db, net):
     r = client.post(f"/api/papers/{p.id}/fetch-pdf")
     assert r.status_code == 400
     assert "no free PDF" in r.json()["detail"]
+
+
+def test_uploading_the_file_to_a_title_only_paper(client, db):
+    p = Paper(title="Title only", authors=["x"], year=2026)
+    db.add(p)
+    db.commit()
+    before = db.query(Paper).count()
+    r = client.post(f"/api/papers/{p.id}/pdf", files={"file": ("mine.pdf", PDF, "application/pdf")})
+    assert r.status_code == 200, r.text
+    assert r.json()["page_count"] == 1
+    db.expire_all()
+    stored = db.get(Paper, p.id)
+    assert stored.pdf_path and "free copy" in (stored.fulltext or "")
+    assert db.query(Paper).count() == before  # attached, not imported as a second paper
+
+
+def test_uploading_something_that_is_not_a_pdf_is_a_400(client, db):
+    p = Paper(title="Title only", authors=["x"], year=2026)
+    db.add(p)
+    db.commit()
+    r = client.post(f"/api/papers/{p.id}/pdf", files={"file": ("notes.txt", b"hello", "text/plain")})
+    assert r.status_code == 400
+    assert "not a PDF" in r.json()["detail"]

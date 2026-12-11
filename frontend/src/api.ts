@@ -408,6 +408,17 @@ export const api = {
   share: (paper_ids: string[]) => post<{ papers: ShareEntry[] }>('/share', { paper_ids }),
   fillStanding: (project = '') => post<{ queued: number }>('/standing/fill', { project }),
   fetchPdf: (id: string) => post<{ pdf: boolean; fulltext_chars: number; page_count: number }>(`/papers/${id}/fetch-pdf`),
+  /** The file itself, for a paper whose PDF cannot be fetched: stored on this
+   *  paper rather than imported as a new one. Multipart, so not through `req`,
+   *  whose JSON content type would mangle the body. */
+  attachPdf: async (id: string, file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    const res = await fetch(`${BASE}/papers/${id}/pdf`, { method: 'POST', body: fd })
+    const body = await res.json().catch(() => ({}))
+    if (!res.ok) throw new ApiError(body?.detail ?? res.statusText, res.status, body)
+    return body as { pdf: boolean; fulltext_chars: number; page_count: number }
+  },
   extract: (id: string) => post<{ fulltext_chars: number; page_count: number }>(`/papers/${id}/extract`),
   doc: (id: string, e?: Edition) => get<{ pages: { w: number; h: number }[]; outline: { level: number; title: string; page: number }[]; page_count: number }>(`/papers/${id}/doc${ed(id, '?', e)}`),
   words: (id: string, page: number) =>

@@ -631,6 +631,31 @@ export default function Library({ global = false }: { global?: boolean }) {
     [fetching, load, navigate, listLabel, papers, sort, desc],
   )
 
+  /* A PDF dropped from the desktop onto a row with no file: stored on that
+   * paper. The answer to a paper it cannot fetch, without opening the panel.
+   * Only a drag carrying files counts — a row dragged onto a row is a paper
+   * being filed, and passes through untouched. */
+  const [fileOver, setFileOver] = useState('')
+  const [attaching, setAttaching] = useState('')
+  const carriesFiles = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes('Files')
+  const attachDropped = useCallback(
+    async (p: Paper, files: FileList) => {
+      const file = Array.from(files).find((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name))
+      const { toast } = useStore.getState()
+      if (!file) return toast('Drop a PDF file to attach it', 'err')
+      setAttaching(p.id)
+      const r = await withToast(api.attachPdf(p.id, file))
+      setAttaching('')
+      if (r) {
+        toast(`PDF attached to ${p.title.slice(0, 60)} · ${r.page_count} pages`, 'ok')
+        setInspectorStamp((n) => n + 1)
+        void load()
+        void reloadHealth()
+      }
+    },
+    [load, reloadHealth],
+  )
+
   /* `S` is the shelf, from the keyboard.
    *
    * It acts on the row the inspector is showing — the one you are looking at —
@@ -1099,7 +1124,7 @@ export default function Library({ global = false }: { global?: boolean }) {
                 {shownPapers!.map((p, i) => (
                   <Fragment key={p.id}>
                   <tr
-                    className={`${active === p.id ? 'selected' : ''} ${selection.includes(p.id) ? 'checked' : ''}`}
+                    className={`${active === p.id ? 'selected' : ''} ${selection.includes(p.id) ? 'checked' : ''}${fileOver === p.id ? ' file-over' : ''}`}
                     /* A bare click opens the paper; held down, the two keys
                        every list on this machine already answers to pick it
                        instead. That matters more than a shortcut usually does
@@ -1133,6 +1158,22 @@ export default function Library({ global = false }: { global?: boolean }) {
                       )
                     }
                     onDragEnd={endDrag}
+                    onDragOver={(e) => {
+                      if (p.has_pdf || !carriesFiles(e)) return
+                      e.preventDefault()
+                      e.dataTransfer.dropEffect = 'copy'
+                      if (fileOver !== p.id) setFileOver(p.id)
+                    }}
+                    onDragLeave={(e) => {
+                      if (fileOver === p.id && !e.currentTarget.contains(e.relatedTarget as Node)) setFileOver('')
+                    }}
+                    onDrop={(e) => {
+                      if (p.has_pdf || !carriesFiles(e)) return
+                      e.preventDefault()
+                      e.stopPropagation()
+                      setFileOver('')
+                      void attachDropped(p, e.dataTransfer.files)
+                    }}
                   >
                     {/* The cell is the target, not the box inside it. A near
                         miss on the checkbox used to land on the row and open
@@ -1209,7 +1250,7 @@ export default function Library({ global = false }: { global?: boolean }) {
                       </button>
                     </td>
                     <td>
-                      <PaperState status={p.status} ai={p.ai ?? ''} pdf={p.has_pdf} />
+                      <PaperState status={p.status} ai={p.ai ?? ''} pdf={p.has_pdf} attaching={attaching === p.id} dropping={fileOver === p.id} />
                     </td>
                     <td>
                       <div className="cell-title">
@@ -1602,7 +1643,13 @@ function Tldr({ paper }: { paper: Paper }) {
   )
 }
 
-function PaperState({ status, ai, pdf }: { status: PaperStatus; ai: AiState; pdf: boolean }) {
+function PaperState({ status, ai, pdf, attaching = false, dropping = false }: {
+  status: PaperStatus
+  ai: AiState
+  pdf: boolean
+  attaching?: boolean
+  dropping?: boolean
+}) {
   const fill = STATUS_FILL[status] ?? 0
   return (
     <div className="state-cell">
@@ -1618,9 +1665,9 @@ function PaperState({ status, ai, pdf }: { status: PaperStatus; ai: AiState; pdf
       ) : (
         <span
           className="read-word no-pdf"
-          title={`${status} · no PDF stored — double-click to look for a free copy, or upload one from the details panel`}
+          title={`${status} · no PDF stored — double-click to look for a free copy, or drop a PDF on this row (or Upload PDF in the details panel)`}
         >
-          no pdf
+          {attaching ? <Spinner /> : dropping ? 'drop pdf' : 'no pdf'}
         </span>
       )}
       <span className={`ai-badge ${ai || 'none'}`} title={AI_LABEL[ai]}>
