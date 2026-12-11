@@ -33,6 +33,9 @@ _HANDLERS: dict[str, Handler] = {}
 _pool: ThreadPoolExecutor | None = None
 _fast_pool: ThreadPoolExecutor | None = None
 _lock = threading.Lock()
+# Jobs this process has handed to a worker and not yet heard back from. A row
+# that says queued or running but is not in here has no thread behind it.
+_inflight: set[str] = set()
 _listeners: list[Callable[[dict], None]] = []
 
 # Work you are waiting on, kept off the queue that bulk reading fills. Logging a
@@ -121,7 +124,7 @@ def enqueue(kind: str, payload: dict, *, label: str = "", project_id: str = "",
                 existing.label = label or existing.label
                 db.commit()
                 _notify(existing)
-                pool(kind).submit(_run, existing.id)
+                _submit(kind, existing.id)
                 return existing
             else:
                 return None
@@ -137,7 +140,7 @@ def enqueue(kind: str, payload: dict, *, label: str = "", project_id: str = "",
         db.close()
 
     if not hold:
-        pool(kind).submit(_run, job_id)
+        _submit(kind, job_id)
     return job
 
 
@@ -164,7 +167,7 @@ def retry(job_id: str) -> bool:
         _notify(job)
     finally:
         db.close()
-    pool(kind).submit(_run, job_id)
+    _submit(kind, job_id)
     return True
 
 
@@ -236,7 +239,7 @@ def release_held() -> int:
                         items=[_item(j) for j in started])
         for j in started:
             _notify(j)
-            pool(j.kind).submit(_run, j.id)
+            _submit(j.kind, j.id)
         return len(started)
     finally:
         db.close()
@@ -274,7 +277,7 @@ def run_now(job_id: str) -> bool:
         if claimed:
             j = db.get(Job, job_id)
             _notify(j)
-            pool(j.kind).submit(_run, job_id)
+            _submit(j.kind, job_id)
         return bool(claimed)
     finally:
         db.close()
@@ -317,6 +320,10 @@ def start_release_loop(every: float = 60.0) -> None:
             except Exception:
                 traceback.print_exc()
             try:
+                reap_lost()
+            except Exception:
+                traceback.print_exc()
+            try:
                 sweep.tick()
             except Exception:
                 traceback.print_exc()
@@ -329,15 +336,93 @@ def start_release_loop(every: float = 60.0) -> None:
     threading.Thread(target=loop, name="wb-offpeak", daemon=True).start()
 
 
+def _submit(kind: str, job_id: str) -> None:
+    """Hand a job to its pool, guarded so that it always reports back."""
+    with _lock:
+        _inflight.add(job_id)
+    pool(kind).submit(_guarded, job_id)
+
+
+def _guarded(job_id: str) -> None:
+    """A pool swallows whatever a task raises into a Future nobody reads, so a
+    failure outside the handler (a status commit that met a locked database)
+    used to vanish and leave the row saying "running" for ever. Anything that
+    escapes `_run` is logged here and the job is closed out as an error."""
+    try:
+        _run(job_id)
+    except Exception as e:  # noqa: BLE001
+        traceback.print_exc()
+        try:
+            _settle(job_id, "error", f"the job runner failed: {type(e).__name__}: {e}"[:600],
+                    only_if=("queued", "running"))
+        except Exception:  # noqa: BLE001 - the reaper will close it out
+            traceback.print_exc()
+    finally:
+        with _lock:
+            _inflight.discard(job_id)
+
+
+def _write(job_id: str, change: Callable[[Job], bool | None], *, tries: int = 6) -> Job | None:
+    """Apply `change` to the job row in a fresh session and commit, starting
+    over on a transient failure. SQLite answers a session that read before
+    another commit landed with "database is locked" at once — busy_timeout is
+    never consulted — so a new snapshot, not waiting, is what gets it through.
+    `change` may return False to leave the row alone."""
+    from ..db import is_transient
+
+    for attempt in range(tries):
+        db = SessionLocal()
+        try:
+            job = db.get(Job, job_id)
+            if job is None or change(job) is False:
+                return None
+            db.commit()
+            db.refresh(job)
+            db.expunge(job)
+            return job
+        except Exception as e:
+            db.rollback()
+            if not is_transient(e) or attempt == tries - 1:
+                raise
+        finally:
+            db.close()
+        threading.Event().wait(0.2 * (attempt + 1))
+    return None
+
+
+def _settle(job_id: str, status: str, detail: str, *, result: dict | None = None,
+            only_if: tuple[str, ...] = ("running",)) -> Job | None:
+    def change(job: Job) -> bool:
+        if job.status not in only_if:
+            return False
+        job.status = status
+        job.detail = detail
+        if result is not None:
+            job.result = result
+        job.finished_at = utcnow()
+        return True
+
+    job = _write(job_id, change)
+    if job is not None:
+        _notify(job)
+    return job
+
+
 def _run(job_id: str) -> None:
+    def claim(job: Job) -> bool:
+        if job.status != "queued":
+            return False
+        job.status = "running"
+        job.started_at = utcnow()
+        return True
+
+    if _write(job_id, claim) is None:
+        return
     db = SessionLocal()
     try:
         job = db.get(Job, job_id)
-        if job is None or job.status != "queued":
+        if job is None:
             return
-        job.status = "running"
-        job.started_at = utcnow()
-        db.commit()
         _notify(job)
 
         handler = _HANDLERS.get(job.kind)
@@ -345,27 +430,62 @@ def _run(job_id: str) -> None:
             # Everything the handler spends is charged to this project.
             with usage.track(project_id=job.project_id, task=job.kind):
                 result = handler(db, job, job.payload or {}) if handler else {}
-            job.status = "done"
-            job.result = result or {}
-            job.detail = str((result or {}).get("detail") or "")
+            # Whatever the handler left uncommitted is its own business; the
+            # outcome is written in a session of its own, so a lock on the
+            # handler's session cannot strand the row as "running".
+            try:
+                db.commit()
+            except Exception:  # noqa: BLE001
+                db.rollback()
+                raise
+            outcome = ("done", str((result or {}).get("detail") or ""), result or {})
         except Exception as e:  # a failed job must not take the worker with it
             db.rollback()
-            job = db.get(Job, job_id)
-            if job is None:
-                return
-            job.status = "error"
-            job.detail = f"{type(e).__name__}: {e}"[:600]
-            job.result = {"traceback": traceback.format_exc()[-2000:]}
-        job.finished_at = utcnow()
-        db.commit()
-        _notify(job)
-        try:
-            _batch_landed(db, job)
-        except Exception:  # a notice must never fail the work it is about
-            db.rollback()
+            outcome = ("error", f"{type(e).__name__}: {e}"[:600],
+                       {"traceback": traceback.format_exc()[-2000:]})
     finally:
         db.close()
 
+    status, detail, result = outcome
+    job = _settle(job_id, status, detail, result=result)
+    if job is None:
+        return
+    db = SessionLocal()
+    try:
+        _batch_landed(db, db.get(Job, job_id) or job)
+    except Exception:  # a notice must never fail the work it is about
+        db.rollback()
+    finally:
+        db.close()
+
+
+def reap_lost(grace: float = 120.0) -> int:
+    """Close out rows that say queued or running with no worker behind them.
+
+    Only one process runs the queue, so `_inflight` is the whole truth about
+    what is under way; a row missing from it, past a short grace for the moment
+    between writing the row and handing it over, will never move again. Held
+    off-peak jobs are not in flight by design and are left alone."""
+    cutoff = (datetime.now(timezone.utc).timestamp() - grace)
+    db = SessionLocal()
+    try:
+        rows = db.scalars(select(Job).where(Job.status.in_(["queued", "running"]), Job.run_after == "")).all()
+        with _lock:
+            live = set(_inflight)
+
+        def old(stamp: str) -> bool:
+            try:
+                return datetime.fromisoformat(stamp).timestamp() < cutoff
+            except (TypeError, ValueError):
+                return True
+
+        lost = [j.id for j in rows if j.id not in live and old(j.started_at or j.created_at)]
+    finally:
+        db.close()
+    for jid in lost:
+        _settle(jid, "error", "stopped without reporting back — retry when you like",
+                only_if=("queued", "running"))
+    return len(lost)
 
 def recent(db, limit: int = 40, project_id: str = "") -> list[Job]:
     stmt = select(Job)
